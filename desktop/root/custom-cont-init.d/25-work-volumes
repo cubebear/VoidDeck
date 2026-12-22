@@ -1,0 +1,24 @@
+#!/usr/bin/with-contenv bash
+# Only repair the root of a managed, writable Docker volume. Never follow user files.
+set -eu
+prepare_work_volume() {
+  local slot="$1" path="$2" root opts
+  case ",${VOIDDECK_WORK_BINDS:-}," in *",$slot,"*) return 0 ;; esac
+  [[ -d "$path" && ! -L "$path" ]] || return 0
+  read -r root opts < <(awk -v path="$path" '$5 == path {print $4, $6; exit}' /proc/self/mountinfo) || return 0
+  [[ ",$opts," == *,rw,* ]] || return 0
+  # Reject bind mounts, arbitrary external volumes and volume subdirectories.
+  [[ -n "${VOIDDECK_WORK_PROJECT:-}" && "$root" == */volumes/"${VOIDDECK_WORK_PROJECT}_"* ]] || return 0
+  local name="${root##*/volumes/}"
+  [[ "${name#"${VOIDDECK_WORK_PROJECT}_"}" =~ ^(scratch|restore-[0-9]{8}-[0-9]{6}-[a-f0-9]{6})-$slot/_data$ ]] || return 0
+  if [[ "$(stat -c %u:%g "$path")" == 0:0 ]]; then
+    chown --no-dereference --from=0:0 abc:abc "$path"
+  fi
+  if ! s6-setuidgid abc test -w "$path" || ! s6-setuidgid abc test -x "$path"; then
+    echo "[init] 工作卷 $path 无法写入，请核对卷根目录的权限。" >&2
+  fi
+}
+prepare_work_volume code /workspace/code
+prepare_work_volume desktop /workspace/Desktop
+prepare_work_volume downloads /workspace/Downloads
+prepare_work_volume skills /skills

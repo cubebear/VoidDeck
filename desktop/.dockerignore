@@ -7,6 +7,7 @@
 !keysync/im-keysync.c
 !root/custom-cont-init.d/05-locale-proxy
 !root/custom-cont-init.d/10-identity
+!root/custom-cont-init.d/25-work-volumes
 !root/custom-cont-init.d/30-user-setup
 !root/custom-cont-init.d/40-display
 !root/defaults/startwm.sh

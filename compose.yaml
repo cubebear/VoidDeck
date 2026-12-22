@@ -56,6 +56,9 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
+      # Pass only slot names, never the host paths. Bind mounts keep their host ownership.
+      VOIDDECK_WORK_PROJECT: "${COMPOSE_PROJECT_NAME}"
+      VOIDDECK_WORK_BINDS: "${CODE_DIR:+code,}${DESKTOP_DIR:+desktop,}${DOWNLOADS_DIR:+downloads,}${SKILLS_DIR:+skills,}"
       # 固定为美国洛杉矶时间、地区、语言，禁止变动
       TZ: America/Los_Angeles
       LANG: en_US.UTF-8

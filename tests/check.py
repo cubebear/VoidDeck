@@ -48,6 +48,24 @@ def check_source():
     print("PASS source, license, launchers")
 
 
+def check_dmi_status():
+    # The per-mount flag can differ from the filesystem flag after the separator.
+    script = (ROOT / "desktop/root/usr/local/bin/box-check").read_text()
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture = Path(tmp) / "mountinfo"
+        for opts, expected in (("ro", "就绪"), ("relatime,ro", "就绪"),
+                               ("rw,nosuid", "未标记为只读"), ("", "未单独挂载")):
+            root = "/sys/devices/virtual/dmi/id"
+            lines = [f"32 18 8:1 /x {root}/other ro - ext4 /dev/test ro"]
+            if opts:
+                lines.append(f"33 18 8:1 /x {root} {opts} - ext4 /dev/test ro")
+            fixture.write_text("\n".join(lines) + "\n")
+            output = run("bash", "-c", script.replace("/proc/self/mountinfo", '"$FIXTURE"'),
+                         env=dict(os.environ, FIXTURE=str(fixture)))
+            assert "只读挂载 " + expected in output.splitlines(), output
+    print("PASS DMI read-only, writable and missing mount diagnostics")
+
+
 def check_colima_proxy(work, env):
     # Simulate a distinct gateway on each installation. No engine or network is used.
     gateway = "192.0.2.7"
@@ -129,6 +147,8 @@ def check_instances():
                 assert net["ports"][0]["host_ip"] == "127.0.0.1"
                 port = int(net["ports"][0]["published"])
                 assert port == 3080 if instance == "default" else port >= 3100
+                assert desktop["environment"]["VOIDDECK_WORK_PROJECT"] == name
+                assert desktop["environment"]["VOIDDECK_WORK_BINDS"] == ""
                 assert desktop["image"] == "voiddeck-desktop:latest"
                 assert desktop["environment"]["TITLE"] == "VoidDeck"
                 assert desktop["network_mode"] == "service:net" and not desktop.get("cap_add")
@@ -146,9 +166,15 @@ def check_instances():
                         assert config["volumes"][v["source"]]["name"] == name + "_gateway"
                     else:
                         assert v["type"] == "bind"
+        config = json.loads(run("bash", "-c", '. mac/lib-instance.sh; instance_use default && dc config --format json',
+                                cwd=work, env=dict(env, CODE_DIR="/tmp/demo-share", SKILLS_DIR="/tmp/demo-skills")))
+        desktop = config["services"]["desktop"]
+        assert desktop["environment"]["VOIDDECK_WORK_BINDS"] == "code,skills,"
+        assert {v["target"] for v in desktop["volumes"] if v["type"] == "bind"} >= {"/workspace/code", "/skills"}
         print("PASS default and second instance, bind mounts and Colima volumes")
 
 
 if __name__ == "__main__":
     check_source()
+    check_dmi_status()
     check_instances()

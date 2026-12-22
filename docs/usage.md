@@ -34,6 +34,18 @@ Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理�
 
 默认语言为 `en_US.UTF-8`，时区为 `America/Los_Angeles`。浏览器策略指定英文并限制偏好同步。输入中文可用主机输入法。Mac 上若 Cmd+W 或 Cmd+T 被主机截获，可从侧栏进入全屏（Ctrl+Shift+F），或在窗口模式下尝试 Ctrl+W。关闭网页前先保存工作。
 
+## 升级与验证
+
+**从 v1.0.0 升级到 v1.0.1**。修复同时涉及桌面镜像与 Compose 参数。请从当前实例的原项目目录执行下列步骤。重启旧容器或更新桌面应用不会替换镜像里的初始化脚本。
+
+1. 保存工作，用 `bash voiddeck backup` 或 `.\Start.bat backup` 创建备份，再用 `verify` 校验。共享目录默认单独保管。不要删除现有卷或执行 `docker compose down -v`。
+2. 在原目录更新版本控制下的源码。Git 安装可先确认工作树干净，运行 `git fetch --tags origin` 和 `git merge --ff-only v1.0.1`。压缩包安装请核验附件，解压到临时目录后把包内源码复制到原目录，包含隐藏文件。保留原有 `.env`、`.docker-context`、`compose.override.yaml`、`proxy/sing-box.json` 和 `instances/`，不要用新目录替换整个旧目录。
+3. 确认原网关运行，使用 `bash voiddeck rebuild` 或 `.\Start.bat rebuild`。若有多套桌面，逐套在动作后指定实例名。镜像切换前会自动再次备份。完成后运行 `doctor`。
+4. 在桌面终端以普通用户进入 `/workspace/code`，确认可以创建和删除一个临时文件。也可检查 `/workspace/Desktop`、`/workspace/Downloads` 和 `/skills`。请勿对共享目录执行递归改属主或全局放开权限。
+5. 在桌面终端运行 `box-check`。看到“只读挂载 就绪”表示 DMI 视图已只读挂载。“未单独挂载”表示没有独立挂载，部分引擎不提供该目录。“未标记为只读”表示存在挂载但缺少只读标志，请检查 DMI 覆盖配置并重建。详细输出可能包含设备标识，请勿公开。
+
+**权限修复的范围**。空命名卷继承镜像预设的用户权限。每次启动时，初始化脚本只对能确认属于当前实例的可写工作卷进行检查，包括从历史备份恢复的新卷。仅处理原属 `root:root` 的卷根目录，保留权限位和内部文件的所有权，不跟随软链接。绑定的主机目录、自定义属主、只读挂载和不能确认来源的目录均不会被自动改权。若仍无法写入，请先检查共享来源、卷内文件权限和 Docker 文件共享设置。
+
 ## 日常操作
 
 以下命令在**主机的项目目录**执行。Mac 和 Linux 可在动作后加实例名，例如 `bash voiddeck doctor work`。Windows 入口管理默认实例。

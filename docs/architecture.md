@@ -26,6 +26,12 @@ macOS / Linux / Windows 启动脚本
 - 部分引擎不允许初始化脚本直接写入系统 DMI 目录。[DMI 模板](../compose.dmi.yaml)将实例卷挂载到可写的初始化目录及只读的 DMI 视图。容器 root 仍可访问写入位置。此功能取决于引擎及宿主环境，不提供设备认证或匿名性保证。
 - 挂载工作目录会授予容器写访问权。恢复默认写入新卷并保留旧数据。详见[恢复与换机](usage.md#从历史备份恢复与换机迁移)。
 
+## 工作卷与 DMI 检查
+
+[镜像](../desktop/Dockerfile)将四个工作挂载点预设为桌面运行账号的 UID/GID 1000。Compose 向[初始化脚本](../desktop/root/custom-cont-init.d/25-work-volumes)传递项目名和使用绑定挂载的工作区名称，不传宿主机路径。初始化检查 Linux 挂载点、读写标志和当前项目的卷名，再以非递归方式调整默认根目录属主。挂载布局不匹配时保留原状。
+
+[自检](../desktop/root/usr/local/bin/box-check)与[维护检查](../tools/maintenance.py)读取 `/proc/self/mountinfo` 的第 5 列和第 6 列，分别精确匹配 DMI 视图路径和逗号分隔的 `ro` 标志。底层文件系统以及初始化目录可以可写，不能用它们判断只读视图。
+
 ## 测试范围
 
 在 Apple 芯片 Mac 的 Colima 环境实测了构建、桌面访问、代理连接、持久卷和恢复。Windows 启动逻辑有 PowerShell 解析与模拟测试。平台支持以实际引擎、硬件及软件源可用性为准。

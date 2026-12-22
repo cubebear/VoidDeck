@@ -14,13 +14,24 @@ transfer=$2
 . "$(dirname "$0")/fixture.sh"
 desktop() { dc exec -T desktop bash -ec "$1"; }
 vol() { docker inspect -f '{{range .Mounts}}{{if eq .Destination "/config"}}{{.Name}}{{end}}{{end}}' "$(dc ps -q desktop)"; }
+check_work_roots() {
+  dc exec -T -u abc desktop bash -ec '
+    for dir in /workspace/code /workspace/Desktop /workspace/Downloads /skills; do
+      f=$(mktemp "$dir/.test.XXXXXX")
+      echo test > "$f"; test "$(cat "$f")" = test; unlink "$f"
+    done'
+}
+check_work_roots
 if [ "$phase" = source ]; then
   desktop 'mkdir -p /config/.config/google-chrome/Default
     echo simulated > /config/.config/google-chrome/Default/Cookies
     echo original > /workspace/code/source
     echo desktop > /workspace/Desktop/file
     echo download > /workspace/Downloads/file
-    echo skills > /skills/file'
+    echo skills > /skills/file
+    # Simulate a legacy, nonempty v1.0.0 volume with a root-owned file and a symlink.
+    ln -s /config/marker /workspace/code/link
+    chown 0:0 /workspace/code /workspace/Desktop /workspace/Downloads /skills'
   bash voiddeck backup "$name"
   snap=$(basename "$(find "$VOIDDECK_BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d | head -1)")
   cp -R "$VOIDDECK_BACKUP_DIR/$snap" "$transfer/"
@@ -59,6 +70,11 @@ else
     test -L /config/.local/bin/claude
     test -x /config/.local/bin/claude
     test -L /config/dangling'
+  check_work_roots
+  desktop 'test "$(stat -c %u /workspace/code/source)" = 0
+    test -L /workspace/code/link
+    test "$(readlink /workspace/code/link)" = /config/marker'
+  echo "PASS writable restored roots, preserved nested owner and symlink"
   retained=$(vol)
   printf 'RESTORE %s\n' "$name" | bash voiddeck restore "$name" --parts proxy --snapshot "$snap"
   test "$(vol)" = "$retained"

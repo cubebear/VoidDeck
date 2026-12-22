@@ -129,7 +129,7 @@ test -s /config/Desktop/claude-code.desktop
 test -s /config/Desktop/claude-update.desktop
 if mountpoint -q /var/lib/desktop-dmi; then
     test /var/lib/desktop-dmi -ef /sys/devices/virtual/dmi/id
-    grep -q ' /sys/devices/virtual/dmi/id [^ ]* ro,' /proc/mounts
+    awk '$5 == "/sys/devices/virtual/dmi/id" {ok=($6 ~ /(^|,)ro(,|$)/); exit} END {exit !ok}' /proc/self/mountinfo
     test -s /sys/class/dmi/id/product_uuid
 fi
 """

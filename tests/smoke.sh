@@ -68,7 +68,9 @@ read_identity() {
 dir=/sys/devices/virtual/dmi/id
 mountpoint -q /var/lib/desktop-dmi
 test "$dir" -ef /var/lib/desktop-dmi
-grep -q " $dir [^ ]* ro," /proc/mounts
+awk '$5 == "/sys/devices/virtual/dmi/id" {ok=($6 ~ /(^|,)ro(,|$)/); exit} END {exit !ok}' /proc/self/mountinfo
+box-check | grep -qx '只读挂载 就绪'
+box-check --details | grep -q 'DMI 目录以只读方式挂载'
 test -s "$dir/sys_vendor"
 test -s "$dir/product_name"
 test -s "$dir/product_uuid"
@@ -77,10 +79,29 @@ cat "$dir/product_uuid"
 DMI
   fi
 }
+check_work() {
+  compose exec -T -u abc desktop bash -ec '
+    for d in /workspace/code /workspace/Desktop /workspace/Downloads /skills; do
+      f=$(mktemp "$d/.test.XXXXXX")
+      echo test > "$f"; test "$(cat "$f")" = test; unlink "$f"
+    done'
+}
+check_work
+# Reproduce old root-owned volumes and verify startup never recurses into data.
+compose exec -T -u root desktop bash -ec '
+  touch /workspace/code/preserved
+  ln -s /workspace/code/preserved /skills/link
+  chown 0:0 /workspace/code /workspace/Desktop /workspace/Downloads /skills'
 before="$(read_identity)"
 compose restart -t 5 desktop
 wait_for_session
 test -n "$before"
 after="$(read_identity)"
+check_work
+compose exec -T desktop bash -ec '
+  test "$(stat -c %u:%g /workspace/code/preserved)" = 0:0
+  test "$(stat -c %u:%g /skills/link)" = 0:0
+  test -L /skills/link'
+echo "PASS new and legacy volumes writable as abc, nested owners unchanged"
 test "$before" = "$after"
 echo "PASS: Selkies / XFCE / keysync / proxy outage / persistent profile / DMI (if present)"

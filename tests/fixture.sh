@@ -26,7 +26,8 @@ set_env BOX_HOSTNAME test-maintenance
 set_env SINGBOX_CONFIG "./$dir/sing-box.json"
 set_env PROXY_URL ""
 sed 's/"server": "host.docker.internal"/"server": "127.0.0.1"/;s/"server_port": 7890/"server_port": 1/' proxy/sing-box.json.example > "$dir/sing-box.json"
-docker image inspect voiddeck-desktop:latest >/dev/null
+base_image="${TEST_IMAGE:-voiddeck-desktop:latest}"
+docker image inspect "$base_image" >/dev/null
 if docker volume inspect "${project}_config" >/dev/null 2>&1; then exit 1; fi
 cleanup() {
   set +e
@@ -43,7 +44,7 @@ cleanup() {
   if [[ "$tmp" == "$source_root"/.smoke.???????? ]]; then rm -rf "$tmp"; fi
 }
 trap cleanup EXIT
-docker tag voiddeck-desktop:latest "$img"
+docker tag "$base_image" "$img"
 docker volume create "${project}_config" >/dev/null
 docker run --rm --network none --entrypoint bash -v "${project}_config:/config" "$img" -ec '
   mkdir -p /config/.local/{bin,share/claude/versions}

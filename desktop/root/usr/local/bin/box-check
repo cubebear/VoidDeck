@@ -1,5 +1,12 @@
 #!/bin/bash
 # 默认仅显示状态，禁止把原始标识写入诊断日志。
+# Read per-mount options, not the superblock flags after the separator.
+dmi_opts="$(awk '$5 == "/sys/devices/virtual/dmi/id" {print $6; exit}' /proc/self/mountinfo)"
+case ",$dmi_opts," in
+  *,ro,*) dmi_status=就绪 ;;
+  ,,) dmi_status=未单独挂载 ;;
+  *) dmi_status=未标记为只读 ;;
+esac
 case "${1:-}" in
   "")
     report() { if "$@" 2>/dev/null; then echo "就绪"; else echo "未检测到"; fi; }
@@ -7,7 +14,7 @@ case "${1:-}" in
     echo "机器标识 $(report test -s /etc/machine-id)"
     echo "网络接口 $(report test -d /sys/class/net/tun0)"
     echo "硬件信息 $(report test -s /sys/class/dmi/id/product_uuid)"
-    echo "只读挂载 $(report grep -q ' /sys/devices/virtual/dmi/id ro,' /proc/mounts)"
+    echo "只读挂载 $dmi_status"
     echo "仅显示本地状态。box-check --details 会显示敏感信息，请勿公开输出。"
     exit 0 ;;
   --details) echo "以下信息含设备标识、网络和路径，仅供本地查看。" ;;
@@ -60,10 +67,9 @@ grep -E ' /(workspace/|skills )' /proc/self/mountinfo | awk '{print "  "$5" 来�
 hdr "5. 权限"
 bnd=$(( 16#$(awk '/^CapBnd/{print $2}' /proc/self/status) ))
 (( bnd >> 21 & 1 )) && warn "容器拥有 SYS_ADMIN 能力！" || ok "没有 SYS_ADMIN：sudo 也无法卸载伪造的机器信息"
-dmi_opts="$(awk '$5 == "/sys/devices/virtual/dmi/id" {print $6; exit}' /proc/self/mountinfo)"
-case ",$dmi_opts," in
-  *,ro,*) ok "DMI 目录以只读方式挂载" ;;
-  ,,) echo "  未单独挂载 DMI 目录（部分引擎没有此目录）" ;;
+case "$dmi_status" in
+  就绪) ok "DMI 目录以只读方式挂载" ;;
+  未单独挂载) echo "  未单独挂载 DMI 目录（部分引擎没有此目录）" ;;
   *) warn "DMI 挂载未标记为只读" ;;
 esac
 
