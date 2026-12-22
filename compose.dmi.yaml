@@ -1,0 +1,17 @@
+# 每个 Compose 项目各有一份硬件信息。初始化只写常规路径，/sys 始终只读。
+services:
+  desktop:
+    volumes:
+      - type: volume
+        source: desktop-dmi
+        target: /var/lib/desktop-dmi
+        volume:
+          nocopy: true
+      - type: volume
+        source: desktop-dmi
+        target: /sys/devices/virtual/dmi/id
+        read_only: true
+        volume:
+          nocopy: true
+volumes:
+  desktop-dmi: {}

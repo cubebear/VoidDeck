@@ -1,0 +1,229 @@
+# VoidDeck 部署与使用手册
+
+[返回快速启动](../README.md) · [首次使用](#首次使用) · [日常操作](#日常操作) · [备份、重建与回滚](#备份重建与回滚) · [恢复与换机](#从历史备份恢复与换机迁移) · [网络排查](#网络排查) · [共享文件](#共享文件) · [可选的-hostrun](#可选的-hostrun)
+
+## 部署前准备
+
+以下是单套桌面的经验值。先按工作量分配资源，给宿主机保留余量。资源提示不会阻止启动。
+
+| 项目 | 建议与检查方法 |
+| --- | --- |
+| 主机 | Apple 芯片或 Intel Mac、使用 Linux 容器的 Windows、amd64 或 arm64 Linux。建议内存 16 GB 起。 |
+| Docker | 单套建议约 8 GB 内存，模板中桌面容器上限为 6 GB。每多开一套可再预留 4–6 GB。CPU 按需分配，10 核只是高负载参考值。 |
+| 磁盘 | 首次构建建议至少留 15 GB。镜像缓存、浏览器资料、项目和备份会继续占空间。Docker 虚拟磁盘与宿主机都要检查。 |
+| 浏览器 | 主机建议用 Chrome 或 Edge。网页入口默认是 [127.0.0.1:3080](http://127.0.0.1:3080/)，实际地址看启动输出。 |
+| 代理 | 准备 SOCKS5 端口。如果构建需要 HTTP 代理，使用混合端口或另指定 HTTP 端口。镜像拉取另由 Docker 引擎负责。 |
+
+下载后用可信发布渠道提供的 SHA-256 值核对压缩包。Mac 可用 `shasum -a 256 VoidDeck.zip`，Linux 用 `sha256sum VoidDeck.zip`，Windows 用 `Get-FileHash .\VoidDeck.zip -Algorithm SHA256`。解压到可写目录，保留隐藏文件。macOS 若阻止双击，请先核对来源并检查脚本，确认可信后在项目目录运行 `bash voiddeck`，无需递归移除目录的安全标记。
+
+先启动 Docker，在解压目录运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`。首次会按需下载网关镜像，在临时容器中检查 TUN 设备并显示引擎的 CPU、内存和根文件系统剩余空间。这里的内存是引擎可见总量，磁盘是容器视角的估值。未配置时不会启动桌面。多引擎用户应先确认 Docker 上下文。
+
+### 配置速查
+
+默认实例读取 `.env` 和 `proxy/sing-box.json`，模板见 [.env.example](../.env.example) 和 [sing-box.json.example](../proxy/sing-box.json.example)。命名实例用 `instances/<名称>/` 下的配置。命令行参数优先于首次设置的环境变量 `VOIDDECK_PROXY`、`VOIDDECK_BUILD_PROXY`、`VOIDDECK_PORT` 和 `VOIDDECK_SCALE`。设置 `NO_BROWSER=1` 可关闭自动打开浏览器。
+
+Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理设置单条路由例外。上下文名以 colima 开头时默认通过命名卷提供网关配置。其他引擎可设置 `VOIDDECK_CONFIG_VOLUME=1` 启用，或设为 `0` 强制文件挂载。Mac 脚本优先使用显式的 `DOCKER_CONTEXT` 或 `DOCKER_HOST`，也可在本地 `.docker-context` 文件中填写上下文名。不要将这些本机配置上传。
+
+## 首次使用
+
+1. 在 Mac 双击 `Start.command`，Windows 双击 `Start.bat`，Linux 运行 `bash voiddeck`。输入实际代理端口。首次构建和安装应用可能需要十几分钟，等待启动窗口给出地址。
+2. 用主机浏览器打开该地址。需要剪贴板时，允许该站点访问剪贴板。远程访问请用 [SSH 端口转发](../README.md#命令行部署)，保留本机回环地址。普通局域网 HTTP 地址可能触发 HTTPS 提示。
+3. **在 Linux 桌面内** 打开 Chrome 或 Chromium，等待托管策略下载 Claude 扩展。在同一个浏览器中打开 `chrome://extensions` 确认已启用。可在 `chrome://policy` 检查 `ExtensionInstallForcelist`。首次打开前未检测到扩展文件很常见。
+4. 分别打开 Claude Desktop 和 **Claude Code (Chrome)**，按各自提示登录。后者从 `/workspace/code` 启动。无需浏览器联动时，可在桌面终端进入工作目录运行 `claude`。本部署未配置嵌套虚拟化，涉及此能力的 Cowork 工作流可能不可用。
+5. 回到主机终端再运行一次 `doctor`。确认本地网页、应用文件与联网结果。若刚装完扩展，刷新浏览器页面或重开应用。登录与服务授权需在应用里确认。
+
+默认语言为 `en_US.UTF-8`，时区为 `America/Los_Angeles`。浏览器策略指定英文并限制偏好同步。输入中文可用主机输入法。Mac 上若 Cmd+W 或 Cmd+T 被主机截获，可从侧栏进入全屏（Ctrl+Shift+F），或在窗口模式下尝试 Ctrl+W。关闭网页前先保存工作。
+
+## 日常操作
+
+以下命令在**主机的项目目录**执行。Mac 和 Linux 可在动作后加实例名，例如 `bash voiddeck doctor work`。Windows 入口管理默认实例。
+
+| 操作 | macOS / Linux | Windows PowerShell |
+| --- | --- | --- |
+| 打开或恢复 | `bash voiddeck start` | `.\Start.bat start` |
+| 查看容器状态 | `bash voiddeck status` | `.\Start.bat status` |
+| 环境与联网诊断 | `bash voiddeck doctor` | `.\Start.bat doctor` |
+| 查看最近日志 | `bash voiddeck logs` | `.\Start.bat logs` |
+| 停止并保留数据 | `bash voiddeck stop` | `.\Start.bat stop` |
+| 停止后更换代理 | `bash voiddeck proxy --proxy 7890` | `.\Start.bat proxy -Proxy 7890` |
+
+- **更新应用**。在桌面双击 **Update Claude**，或在桌面终端运行 `box-update`。也可用主机的 `mac/update.command` 或 `windows\update.bat`。工具检查软件包、CLI 和扩展策略，更新后重新打开应用。扩展由浏览器下载。CLI 失败时先恢复网络，再重试更新。
+- **更新镜像**。修改了 `desktop/` 下的文件时需重建，应用更新不会替换这些脚本。保存工作后，按 [一键维护说明](#备份重建与回滚) 操作，重建会自动备份。重建会替换容器，系统层临时安装的软件可能需要重装。
+- **多开与缩放**。Mac 和 Linux 用 `bash voiddeck start work --proxy 7890 --scale 1` 新建实例。新实例有独立配置与登录数据，会继承默认实例显式共享的工作路径。高分屏可选 2，普通屏选 1。已有实例先停止，再改对应 `.env` 中的 `BOX_SCALE`，启动后刷新网页。
+- **隐私自检**。双击 `mac/check.command` 或 `windows/check.bat` 可离线检查状态。新版镜像内的 `box-check` 默认隐藏标识，只有加 `--details` 才显示详细路径和设备信息。旧版镜像请先重建。不要公开原始输出。
+
+## 备份、重建与回滚
+
+**先保存窗口中的工作。** 双击下面的入口即可执行。备份时会短暂停止目标桌面，保留原网关。请等待窗口显示完成，随后刷新原来的桌面地址。只做校验不会停机。
+
+| 任务 | Mac 双击 | Windows 双击 | Mac / Linux 命令 |
+| --- | --- | --- | --- |
+| 独立备份 | [backup.command](../mac/backup.command) | [backup.bat](../windows/backup.bat) | `bash voiddeck backup` |
+| 校验备份 | [verify.command](../mac/verify.command) | [verify.bat](../windows/verify.bat) | `bash voiddeck verify` |
+| 备份并重建 | [rebuild.command](../mac/rebuild.command) | [rebuild.bat](../windows/rebuild.bat) | `bash voiddeck rebuild` |
+| 备份并切回旧镜像 | [rollback.command](../mac/rollback.command) | [rollback.bat](../windows/rollback.bat) | `bash voiddeck rollback` |
+
+### 第一次维护
+
+维护脚本需要主机 Python 3.9 或更新版本，只用标准库。Mac 和 Linux 用 `python3 --version` 检查，Windows 用 `py -3 --version` 或 `python --version`。普通启动和日常使用不依赖 Python。先从原项目目录正常启动一次，确认 Docker 上下文、代理和实例正确。Mac 双击时可选择实例。Windows 维护默认实例。
+
+希望先了解影响范围时，可以在终端运行以下预检。预检会检查挂载、磁盘余量、代理和 DNS。重建预检还会用临时标签构建和验证镜像。回滚预检会显示选中的历史镜像。它们不停止桌面、不切换当前镜像，也不生成新备份。
+
+```bash
+bash voiddeck backup --check
+bash voiddeck rebuild --check
+bash voiddeck rollback --check
+# 指定 Mac 或 Linux 的命名实例
+bash voiddeck rebuild work --check
+```
+
+```powershell
+.\Start.bat backup -Check
+.\Start.bat rebuild -Check
+.\Start.bat rollback -Check
+```
+
+去掉 `--check` 或 `-Check` 即正式执行。维护期间不要同时修改配置、启动或停止同一实例。脚本会锁定备份目录，避免多次双击并发执行。
+
+### 各操作会做什么
+
+1. **备份**。核对现有桌面和网关归属，记录当前配置和镜像，停止桌面。用断网的临时容器只读挂载数据，将归档写到主机，再与原文件逐项比较。成功后生成 SHA-256 清单。原来运行的桌面会重新启动，已停止的桌面保持停止。
+2. **重建**。先在桌面仍可用时构建候选镜像，沿用当前构建代理和 Docker 缓存。构建成功后自动执行备份，再只替换 desktop 容器。无需提前单独执行备份。通过自检后保留旧镜像，系统层手动安装的软件可能需要重装。
+3. **回滚**。先校验历史备份及对应的本机镜像，再备份当前状态，切回上一次成功切换前的不同镜像。保留当前数据卷和代理，不会把新文件、Cookie 或登录状态覆盖成旧版本。再次回滚可能切回刚才的版本，请先预检确认。重建与回滚要求原网关正在运行。
+4. **检查**。启动后核对镜像、卷、桌面网页、缩放、XFCE、输入模块、实例身份及关键用户文件。如果本地启动或关键检查失败，会尝试自动切回原镜像。单纯上游断网或外站不可用只会提示，修复网络后可再运行 `doctor`。应用可能自行刷新用户文件，最终登录状态请在应用内确认。
+
+各实例的备份目录和历史标签独立。使用相同 `DESKTOP_IMAGE` 的实例共用当前镜像标签，切换不会马上重启其他桌面，但其他实例下次重新创建容器时会使用更新后的标签。需要固定不同版本时请提前规划独立镜像名。
+
+### 备份位置与校验
+
+默认保存在 Mac / Linux 的 `~/voiddeck-backups/` 或 Windows 的 `%USERPROFILE%\voiddeck-backups\`。可以通过 `VOIDDECK_BACKUP_DIR` 指定其他持久目录，后续维护也要使用同一目录。请放在项目目录和 `DATA_DIR` 之外。建议预留至少一份未压缩数据的空间，另留镜像构建余量。脚本不会自动删除旧备份。
+
+| 文件 | 内容 |
+| --- | --- |
+| `settings.tar.gz` | 对应实例的 .env、代理 JSON、DNS、Compose 文件及已有的本地 Docker 上下文文件 |
+| `volumes.tar.gz` | `config/` 保存用户资料及 Claude Code，包括自定义 DATA_DIR。其余命名卷在 `volumes/<卷名>/`，按实际挂载包含网关、DMI 和工作卷 |
+| `manifest.json` | 实例、引擎、挂载、配置摘要和镜像 ID、历史标签 |
+| `profile.sha256`、`SHA256SUMS` | 关键用户文件摘要和备份完整性校验清单 |
+
+**备份包含凭据，未另行加密，请勿分享。** 显式挂载的宿主机目录默认另行保存，也可在备份时选用 `--include-shares`。宿主机 SSH 设置和 Docker 镜像本体需要另行保存。回滚依赖同一引擎内保留的 `voiddeck-history` 镜像标签。清理 Docker 镜像前先确认不再需要对应版本。
+
+校验默认选择本实例最新的完成备份。要指定历史版本，把下例中的“备份目录名”替换为备份根目录下的文件夹名，不能填完整路径。指定目录校验可在 Docker 停止时执行。
+
+```bash
+bash voiddeck verify --snapshot "备份目录名"
+bash voiddeck rollback --snapshot "备份目录名" --check
+```
+
+```powershell
+.\Start.bat verify -Snapshot "备份目录名"
+.\Start.bat rollback -Snapshot "备份目录名" -Check
+```
+
+### 维护故障与数据恢复
+
+- **Claude Code 绝对软链接**。校验容器将用户资料挂到原来的 `/config`，使 `.local/bin/claude` 能定位到版本目录。归档保留软链接，不会把链接展开成第二份二进制文件。查看解压内容时，绝对链接需要在对应的 Linux 挂载环境中才可执行。
+- **备份中断或磁盘不足**。以 `.partial` 结尾的目录不会列为可回滚备份。检查空间和权限后重试。日志中的 `socket ignored` 表示略过临时套接字。若电脑突然关机，先用 `status` 核对运行状态，再从原目录启动。
+- **找不到历史镜像**。确认当前引擎、实例、备份目录和镜像标签。脚本不会从未知来源下载替代镜像。兼容早期手工生成且包含 `SHA256SUMS`、`net-id` 和 `old-image` 的默认实例备份，回滚时须匹配原网关和旧标签。
+## 从历史备份恢复与换机迁移
+
+**恢复会切换选中的数据。镜像回滚只切换程序版本。** 恢复前先保存桌面工作，只使用自己制作、可信保存的备份。用户目录里可能有登录令牌、SSH 私钥、自动启动程序和可执行脚本。校验值可以发现损坏，无法证明来源可信。
+
+### 一键恢复
+
+1. 在目标机器用最新版项目正常启动要恢复到的实例，先验证网页桌面可以打开。准备 Python 3.9+，把完整备份文件夹放到主目录的 `voiddeck-backups` 下，也可设置 `VOIDDECK_BACKUP_DIR` 指向包含各备份子目录的父目录。
+2. Mac 双击 [restore.command](../mac/restore.command)，Windows 双击 [restore.bat](../windows/restore.bat)，Linux 运行 `bash voiddeck restore`。多实例时先选择**目标实例**，再从列表选**来源备份**编号。列表可包含其他引擎和机器的历史备份。
+3. 选择全部、资料和工作文件、仅资料、仅工作文件或仅代理。核对来源文件夹、目标项目、网页端口和将要切换的目录。默认实例需输入 `RESTORE default`，命名实例例如 `RESTORE work`。空白或输错都会取消。确认时不要关闭窗口。
+4. 完成后刷新桌面，检查浏览器、项目文件及 `doctor` 的联网结果。应用可能因设备变化、账号策略或凭据过期而要求重新登录。若想撤销本次恢复，重新运行恢复入口，选择上次输出的“恢复前安全备份”。
+
+| 范围 | 会切换的内容 | 保留的内容 |
+| --- | --- | --- |
+| `profile` | 整个 `/config`，含浏览器资料、登录文件、钥匙环、桌面个人设置、实例身份和已有 SSH 资料 | 目标机的端口、镜像和宿主机配置。原数据卷或 DATA_DIR 文件夹留在原处 |
+| `work` | 备份实际包含的 `/workspace/Desktop`、`/workspace/Downloads`、`/workspace/code` 和 `/skills` | 缺失的目录继续用现有挂载。已恢复的目录改用新卷，原宿主机共享文件夹不被写入 |
+| `proxy` | SOCKS 上游地址、端口、已有认证字段和构建代理地址，网关会重新创建 | 目标机的路由与 DNS 策略、端口、Docker 上下文、其他环境配置。已识别的本机代理会按目标引擎重算地址和对应路由例外 |
+| `all` | 以上可用项目 | 不导入来源机器的整个 .env、Compose 文件或镜像 |
+
+恢复走**整卷切换**，不会把新旧目录合并。选择 `profile` 也会带回个人主目录内的文件。若原实例使用了 hostrun，请在迁移前核对旧机 SSH 授权。恢复后应检查主机地址、共享挂载和授权范围，再决定是否继续启用。
+
+### 从旧版迁移到 VoidDeck
+
+1. 在旧版正常运行时制作完整备份并校验，记住原有代理端口。保存工作后停止旧实例，保留原目录和旧卷。
+2. 将新版解压到独立的 `VoidDeck` 目录。用原代理启动新实例，确认本机地址。默认使用独立的 `voiddeck_config` 数据卷，浏览器标题为 VoidDeck。可在本机配置里自定义 `UI_TITLE`。
+3. 将原备份子目录完整复制到 `~/voiddeck-backups/`，保留原有清单和校验值。早期手工备份需包含 `mounts` 挂载清单。先运行 `bash voiddeck restore --list`，再运行 `bash voiddeck restore --snapshot "备份目录名" --check`。旧版备份可用来恢复数据，镜像回滚仍需要与当前实例匹配的本机镜像及记录。
+4. 按恢复向导选择项目。检查工作文件和登录状态后再决定是否清理旧卷。自动化脚本请改用 `voiddeck` 及 `VOIDDECK_*` 环境变量。
+
+### 换电脑
+
+1. 旧机用 `bash voiddeck backup` 或 `.\Start.bat backup` 制作新备份。默认包含用户数据与命名工作卷。若要同时复制主机共享文件夹，请明确运行 `bash voiddeck backup --include-shares` 或 `.\Start.bat backup -IncludeShares`。这会读取已挂载的四类工作目录，包括其中的隐藏文件。先暂停宿主机对这些目录的写入，确认范围和磁盘空间。
+2. 通过可信、加密的方式复制**完整备份子目录**，保留内部归档和校验文件。不要解压后重新打包。迁移例子为 `~/voiddeck-backups/voiddeck-20260101-120000-abcdef/volumes.tar.gz`，同级应包含 `settings.tar.gz`、`SHA256SUMS` 等文件。不要把备份放进项目或提交到 GitHub。
+3. 新机安装 Docker 和 Python，解压当前分发包，先用新机代理启动目标实例。这一步会构建适配当前 CPU 的镜像并确认 Docker 目录权限。按上面的流程恢复，一般选 **2 资料和工作文件**，保留已验证的目标机代理。只有旧机的代理服务和端口仍可用时才选恢复代理。
+4. 若跨 arm64 / amd64，脚本会检查新卷里的 Claude Code 原生程序，架构不匹配时留给启动脚本重装。其他项目依赖、原生扩展可能需要重装。宿主机 SSH 服务、代理软件本体和历史镜像标签需要在新机另行准备。确认内容齐全后再处理旧机，不要让两台机器继续共用迁移过来的 SSH 授权。
+
+### 脚本和预检
+
+```bash
+bash voiddeck restore --list
+bash voiddeck restore --snapshot "备份目录名" --parts profile,work --check
+bash voiddeck restore work --snapshot "备份目录名" --parts work
+```
+
+```powershell
+.\Start.bat restore -List
+.\Start.bat restore -Snapshot "备份目录名" -Parts "profile,work" -Check
+.\Start.bat restore -Snapshot "备份目录名" -Parts "work"
+```
+
+`--check` 只校验、预览，不停止服务或创建恢复卷。未指定范围时预检全部。正式恢复仍需输入确认词。备份目录名只填单层文件夹名。老版本手工备份按原卷名识别。旧备份中从未包含的宿主机文件要另行迁移。
+
+### 防误覆盖与异常处理
+
+- 先校验 SHA-256、归档路径、可用空间和目标实例。脚本在断网临时容器中将文件写入独立空卷，保留目录、属主和软链接，不在主机上直接展开数据归档。
+- 新卷准备好后，停止目标桌面，自动备份当前实例，再切换挂载。只改目标配置中必要的几项。恢复代理时还会验证 sing-box 配置，再重建网关。若桌面或挂载检查失败，会尝试恢复原配置和原卷。主机共享目录原件一直保留。
+- 原卷仍会占用 Docker 空间。Compose 可能提示旧卷未使用，请先核实数据，避免清理或执行 `down -v`。宿主机共享目录若要重新接入，先另存恢复出来的文件，再配置主机路径。若机器断电或 Docker 中断，请保留原卷和安全备份，检查 `status`、`logs` 及实例配置后再操作。
+
+## 网络排查
+
+按发生故障的阶段排查。宿主机代理测试与桌面内联网测试走的路径不同。
+
+| 出现问题的位置 | 优先检查 |
+| --- | --- |
+| 下载网关或桌面基础镜像 | 检查 Docker 引擎访问 ghcr.io、lscr.io 的能力。Docker Desktop 可在设置中搜索 Proxies，按实际网络配置引擎代理，应用后重试。重启引擎会影响其他容器。 |
+| 构建时 apt 或安装包下载超时 | 看 `.env` 中的 `PROXY_URL`。SOCKS5 与 HTTP 端口分开时，指定 `--build-proxy 7891` 或 `-BuildProxy 7891`。仅构建阶段可直连时用 `direct`。 |
+| 网页打不开 | 用 `status` 确认 net 和 desktop 两项，核对端口及 `logs`。首次等待 CLI 安装。只有网关运行时，检查桌面容器的退出原因及可用内存。 |
+| 网页正常、应用离线 | 确认上游 SOCKS5 在运行并可从容器访问。检查 `doctor` 显示的 tun0、域名解析或 HTTP 响应。网关 healthy 只说明接口存在。刚切换 Wi-Fi 或网线时可等 1–2 分钟，恢复后先确认上次操作结果，避免重复提交。 |
+| 仅 Claude Code 或扩展缺失 | 运行 `doctor`，查看 `logs` 中的安装结果。CLI 可用 **Update Claude** 补装。扩展请检查桌面内浏览器的策略、扩展页及下载网络。 |
+
+运行中 `doctor` 会从桌面访问 www.gstatic.com 的 HTTPS 检测地址，失败时再试 www.google.com。任一返回 HTTP 204 才通过。两站都不可用时请结合具体应用复核。成功只代表探测时可访问测试站点。应用或扩展缺失会给出提示，单独出现时不会让网络检测失败。未启动时只检查环境和配置。
+
+## 共享文件
+
+默认登录资料保存在 `/config` 对应的数据卷里。**默认不共享宿主机桌面、下载或代码目录。** 下面四个路径各有独立的 Docker 占位卷，其中的文件不会自动出现在主机文件夹中。
+
+| 实例配置项 | 桌面内路径 |
+| --- | --- |
+| `CODE_DIR` | `/workspace/code` |
+| `DESKTOP_DIR` | `/workspace/Desktop` |
+| `DOWNLOADS_DIR` | `/workspace/Downloads` |
+| `SKILLS_DIR` | `/skills` |
+
+1. 在主机准备专用工作目录并放入一个可辨认的测试文件。先备份桌面对应目录里需要的内容。新挂载会遮住占位卷里的旧文件。
+2. 停止目标实例，在它的 `.env` 里取消所需行的注释并填写已有绝对路径，例如 `CODE_DIR=/Users/alex/Projects/demo` 或 `CODE_DIR=D:/Projects/demo`。Docker Desktop 或 Colima 必须能访问该路径。不要共享整个主目录。
+3. 启动原实例，在桌面终端运行 `ls -la /workspace/code` 核对测试文件。若目录意外为空，先检查虚拟机的文件共享设置和实例配置，确认路径正确后再写入。对共享文件的修改和删除会同步影响主机。
+4. 取消共享时停止实例并注释相应配置，再次启动即可。避免使用 `docker compose down -v`，它可能删除占位卷里的工作文件。
+
+`mac/config.command` 和 `windows\config.bat` 设置的是 `DATA_DIR`。切换它会改变登录资料的存储位置，不会自动迁移旧数据。备份应覆盖实际数据目录或卷、工作文件及实例配置，并妥善保管其中的登录凭据。
+
+## 可选的 hostrun
+
+只共享文件无需开启 SSH。确实要在 Mac 上执行编译等命令时再配置。**授权后，能操作桌面的程序可用所授权的 Mac 账号执行命令，权限不限于共享目录。** 建议使用专用低权限账号。桌面本身没有独立网页密码，只适合可信任务。
+
+1. 先按上一节配置并确认共享目录。Mac 终端用 `whoami` 查看登录名，在系统设置 → 通用 → 共享 → 远程登录中只允许需要的账号。
+2. 以下命令在**桌面内终端**运行，将例子中的用户名、路径替换成实际值。若默认主机地址无法连通，可用 `--host-ip` 指定容器可达的 Mac 地址。首次连接前确认地址可信，脚本自动接受首次见到的主机密钥。
+
+   ```bash
+   box-hostrun-setup --host-user alex --map /workspace/code=/Users/alex/Projects/demo --keychain off --no-claude-md
+   ```
+
+3. 首次身份验证被拒绝时，核对账号和公钥，在 Mac 上将该**公钥**追加到目标账号的 `~/.ssh/authorized_keys`，再在桌面内重跑同一条命令。不要复制私钥。连接超时、主机指纹变化时先核对主机和网络。
+4. 在桌面终端运行 `cd /workspace/code && hostrun pwd`，应返回 Mac 上的项目路径。用 `hostrun --ls` 查看宿主机任务。停用时先结束任务和连接，从目标账号的 `authorized_keys` 移除本实例对应的那一行公钥，按需关闭远程登录。
+
+`--map` 只做路径换算，可重复传入，不会创建共享目录。显式传入时仅使用列出的映射。安装脚本会在 Mac 配置命令环境，可能通过已有 Homebrew 安装 tmux。示例关闭钥匙串集成并跳过写入容器内的 Claude 全局说明和技能。新版默认只把工具路径同步到宿主机 `~/.zshenv`，并跳过容器内的全局说明和技能。若确需生成说明，先审阅镜像内模板再加 `--write-claude-md`。使用 `hostrun --manifest` 核对命令和技能后，按需运行 `hostrun --sync`。从旧版升级时请检查以前生成的说明、授权和环境变量，更新源码不会撤销旧授权。详情见 [容器设置脚本](../desktop/root/usr/local/bin/box-hostrun-setup) 和 [Mac 端脚本](../desktop/root/opt/claude-vm-hostrun/scripts/setup-host.sh)。

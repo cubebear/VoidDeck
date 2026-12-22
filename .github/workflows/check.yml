@@ -1,0 +1,37 @@
+name: Source and release checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Audit files and staged bytes
+        run: |
+          python3 tools/release_check.py --index
+          python3 tests/release.py
+      - name: Check scripts, Compose and restoration
+        run: |
+          docker compose version
+          python3 tests/check.py
+          python3 tests/deployment.py
+          python3 tests/restore_archive.py
+      - name: Verify source archives
+        run: |
+          python3 tools/package.py
+          cd dist
+          sha256sum -c SHA256SUMS
+      - name: Scan the exact release with Gitleaks
+        run: |
+          docker run --rm -i --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --entrypoint /bin/sh \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            -ec 'cd /tmp; tar -xzf -; gitleaks dir --redact=100 --no-banner /tmp/VoidDeck' \
+            < dist/VoidDeck.tar.gz

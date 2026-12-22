@@ -1,0 +1,10 @@
+#!/usr/bin/with-contenv bash
+# Selkies 的物理像素倍率与桌面缩放保持一致，跨屏时不反复调整分辨率。
+set -eu
+case "${GDK_SCALE:-2}" in
+  1|2) scale="${GDK_SCALE:-2}" ;;
+  *) scale=2 ;;
+esac
+page=/usr/share/selkies/web/index.html
+sed -i -E "s@/\\*dpr\\*/[0-9.]+/\\*/dpr\\*/@/*dpr*/${scale}/*/dpr*/@" "$page"
+grep -Fq "/*dpr*/${scale}/*/dpr*/" "$page"

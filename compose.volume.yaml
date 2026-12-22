@@ -1,0 +1,31 @@
+# Colima 等未共享仓库目录的引擎。mac/lib-instance.sh 在 up 前写入两个文件。
+services:
+  net:
+    volumes:
+      - type: volume
+        source: gateway-config
+        target: /etc/sing-box/config.json
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: config.json
+      - type: volume
+        source: gateway-config
+        target: /etc/resolv.conf
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: resolv.conf
+  desktop:
+    volumes:
+      - type: volume
+        source: gateway-config
+        target: /etc/resolv.conf
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: resolv.conf
+volumes:
+  gateway-config:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}_gateway

@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Common entry point for macOS and Linux, including Bash 3.2.
+cd "$(dirname "$0")" || exit 1
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+. mac/lib-instance.sh
+usage() {
+  cat <<'HELP'
+VoidDeck  本地桌面
+  bash voiddeck                         首次配置并启动，已有配置直接使用
+  bash voiddeck start [实例] [选项]      启动，首次使用时创建实例
+  bash voiddeck backup|rebuild|rollback [实例] [--check]    备份、重建或回滚镜像
+  bash voiddeck restore [实例] [--list|--check] [--snapshot 目录名] [--parts profile,work,proxy]
+  bash voiddeck backup [实例] --include-shares            同时备份已挂载的主机工作目录
+  bash voiddeck verify [实例] [--snapshot 目录名]           校验备份
+  bash voiddeck rollback [实例] --snapshot 目录名           切回指定历史镜像
+  bash voiddeck doctor [实例]           检查环境、配置与运行状态
+  bash voiddeck status|logs|stop [实例]  查看状态、最近日志或停止
+  bash voiddeck proxy [实例] [选项]      为已停止的实例重新配置代理
+
+首次配置可用 --proxy 7890 或 --proxy 192.168.1.10:7890
+  --build-proxy 7891|direct   同一主机的 HTTP 端口，或仅构建时直连
+  --port 3080                 首次设置本机桌面端口
+  --scale 1|2                 首次设置普通屏或高分屏
+  --no-browser                只输出桌面地址
+也可设置 VOIDDECK_PROXY、VOIDDECK_BUILD_PROXY、VOIDDECK_PORT、VOIDDECK_SCALE、NO_BROWSER=1。
+HELP
+}
+
+action="${1:-start}"
+[ "$#" -eq 0 ] || shift
+case "$action" in
+  help|-h|--help) usage; exit 0 ;;
+  backup|rebuild|rollback|verify|restore)
+    command -v python3 >/dev/null || fail "维护操作需要 Python 3.9 或更新版本。"
+    exec python3 -u tools/maintenance.py "$action" "$@" ;;
+  start|doctor|status|logs|stop|proxy) ;;
+  *) usage >&2; exit 2 ;;
+esac
+name=default
+if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then name="$1"; shift; fi
+[[ "$name" =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]] && [ "$name" != all ] || fail "实例名应为 1–20 位小写字母、数字或连字符，不能使用 all"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --no-browser) NO_BROWSER=1 ;;
+    --proxy|--port|--scale|--build-proxy)
+      [ -n "${2:-}" ] || fail "$1 缺少参数"
+      case "$1" in
+        --proxy) VOIDDECK_PROXY="$2" ;;
+        --port) VOIDDECK_PORT="$2" ;;
+        --scale) VOIDDECK_SCALE="$2" ;;
+        --build-proxy) VOIDDECK_BUILD_PROXY="$2" ;;
+      esac
+      shift ;;
+    *) fail "未知选项 ${1}，帮助请运行 bash voiddeck help" ;;
+  esac
+  shift
+done
+validate_options
+if [ "$name" = default ]; then file=.env; else file="instances/$name/.env"; fi
+case "$action" in
+  start)
+    ensure_docker
+    if [ ! -f "$file" ]; then
+      project=voiddeck
+      if [ "$name" != default ]; then project="voiddeck-$name"; fi
+      if docker volume inspect "${project}_config" >/dev/null 2>&1 || [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" ]; then
+        fail "引擎上已有 $project 的数据或容器。请在原目录启动，或用 bash voiddeck start other 另建实例。"
+      fi
+      if [ -n "${VOIDDECK_PORT:-}" ] && port_in_use "$VOIDDECK_PORT"; then fail "端口已占用，请改用其他 --port"; fi
+      if [ "$name" = default ]; then first_run_default; else new_instance "$name"; fi
+    elif [ "$name" = default ] && [ ! -f proxy/sing-box.json ]; then
+      first_run_default
+    elif [ -n "${VOIDDECK_PROXY:-}${VOIDDECK_BUILD_PROXY:-}${VOIDDECK_PORT:-}${VOIDDECK_SCALE:-}" ]; then
+      echo "已配置实例 ${name}，沿用 ${file}。修改代理请先停止再运行 bash voiddeck proxy ${name}。"
+    fi
+    start_instance "$name" ;;
+  doctor)
+    ensure_docker
+    probe_engine
+    if [ ! -f "$file" ]; then
+      echo "环境检查通过。还未配置，运行 bash voiddeck start ${name}。"
+      exit 0
+    fi
+    instance_use "$name" || exit 1
+    check_config
+    dc ps -a || exit 1
+    services="$(dc ps --status running --services)" || fail "无法读取容器状态。"
+    if grep -qx desktop <<<"$services"; then
+      desktop_ready "$(port_of "$name")" || fail "桌面还未就绪，请运行 bash voiddeck logs $name"
+      echo "本地桌面正常  http://127.0.0.1:$(port_of "$name")"
+      dc exec -T desktop sh -s -- desktop < tools/diagnose.sh ||
+        fail "桌面检查未通过。请检查上游代理和 bash voiddeck logs $name。刚切换网络时等 1–2 分钟再试。"
+    elif [ -n "$services" ]; then
+      fail "只有部分服务运行，请检查 bash voiddeck logs $name。"
+    else
+      echo "配置通过。桌面未运行，未测试外网。"
+    fi ;;
+  *)
+    instance_use "$name" || exit 1
+    case "$action" in
+      status) dc ps -a ;;
+      logs) dc logs --tail 80 ;;
+      stop) dc stop ;;
+      proxy)
+        ensure_docker
+        running="$(dc ps --status running --services)" || fail "无法确认运行状态"
+        [ -z "$running" ] || fail "请先保存工作并运行 bash voiddeck stop $name"
+        config="$(get_env SINGBOX_CONFIG)"
+        config="${config:-proxy/sing-box.json}"
+        [ -f "$config" ] || fail "缺少 $config"
+        ask_proxy "$config" 7890
+        echo "已更新代理。运行 bash voiddeck start $name 生效。" ;;
+    esac ;;
+esac

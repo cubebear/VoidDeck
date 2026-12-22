@@ -1,0 +1,10 @@
+#!/bin/bash
+# 在桌面用户下运行。下载完成并通过语法检查后才执行，防止网络中断时运行半份脚本。
+set -eu
+installer="$(mktemp)"
+trap 'rm -f "$installer"' EXIT
+curl --retry 2 --retry-delay 2 --retry-all-errors --connect-timeout 8 --max-time 30 \
+  -fsSL -o "$installer" https://claude.ai/install.sh
+bash -n "$installer"
+bash "$installer"
+test -x "$HOME/.local/bin/claude"
