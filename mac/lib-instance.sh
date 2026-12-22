@@ -349,6 +349,14 @@ desktop_ready() {
   curl --noproxy '*' -fsS -m 3 "http://127.0.0.1:$1/" 2>/dev/null | grep -Fq '/*dpr*/'
 }
 
+startup_update() {
+  # The desktop must already be usable, including when re-opening a running instance.
+  [ -t 0 ] && [ -t 1 ] && [ "${VOIDDECK_AUTO_CHECK:-1}" != 0 ] || return 0
+  [ ! -e .auto-check-disabled ] && command -v python3 >/dev/null || return 0
+  python3 -B -u tools/maintenance.py startup-update "$1" ||
+    echo "更新操作未完成，请查看上方提示，必要时运行 bash voiddeck doctor $1。"
+}
+
 start_instance() {
   local port img t0 told
   instance_use "$1" || fail "没有这个实例：$1"
@@ -360,6 +368,8 @@ start_instance() {
   if dc ps --status running --services 2>/dev/null | grep -qx desktop && desktop_ready "$port"; then
     echo "实例 $INSTANCE 已在运行，正在打开桌面..."
     open_desktop "$port"
+    echo "桌面地址 http://127.0.0.1:$port"
+    startup_update "$INSTANCE"
     return 0
   fi
   if listening "$port" && ! dc ps --status running --services 2>/dev/null | grep -qx net; then
@@ -369,7 +379,7 @@ start_instance() {
   ensure_identity
   probe_engine
   check_config
-  # 平时直接用本机已有的镜像启动，不检查更新（更新镜像请双击 mac/rebuild.command）；只有第一次没有镜像时才构建
+  # 先用已有镜像打开桌面，更新检查在桌面就绪后运行。
   img="$(get_env DESKTOP_IMAGE)"; img="${img:-voiddeck-desktop:latest}"
   if ! docker image inspect "$img" >/dev/null 2>&1; then
     echo "第一次运行要下载并构建桌面镜像（约 6 GB），通常需要 10–30 分钟，请不要关闭这个窗口。"
@@ -391,5 +401,6 @@ start_instance() {
   desktop_ready "$port" || fail "桌面未就绪，请运行 bash voiddeck logs $INSTANCE"
   open_desktop "$port"
   echo "实例 $INSTANCE 已启动：http://127.0.0.1:$port"
+  startup_update "$INSTANCE"
   echo "首次使用请先在桌面内打开 Chrome 或 Chromium，等待扩展下载。运行 bash voiddeck doctor $INSTANCE 检查应用与网络。"
 }

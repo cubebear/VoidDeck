@@ -3,7 +3,7 @@
 #   -Action config ：重新设置目录，然后重启
 #   -Action backup/rebuild/rollback/verify 使用同一套跨平台维护脚本
 param(
-    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','doctor','stop','status','logs','proxy')][string]$Action = 'start',
+    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','doctor','stop','status','logs','proxy')][string]$Action = 'start',
     [string]$Proxy = $env:VOIDDECK_PROXY,
     [string]$BuildProxy = $env:VOIDDECK_BUILD_PROXY,
     [string]$DesktopPort = $env:VOIDDECK_PORT,
@@ -13,6 +13,8 @@ param(
     [string]$Parts,
     [switch]$List,
     [switch]$IncludeShares,
+    [switch]$NoUpdateCheck,
+    [ValidateSet('on','off','status')][string]$Mode = 'status',
     [switch]$NoBrowser
 )
 
@@ -222,6 +224,23 @@ function Ensure-Identity {
 }
 
 # ---------- 启动 ----------
+function Invoke-StartupUpdate {
+    if ($Action -ne 'start' -or $NoUpdateCheck -or $env:VOIDDECK_AUTO_CHECK -eq '0' -or
+        [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or
+        (Test-Path -LiteralPath (Join-Path $Root '.auto-check-disabled'))) { return }
+    $cli = @('-B', '-u', (Join-Path $Root 'tools/maintenance.py'), 'startup-update', 'default')
+    try {
+        $py = Get-Command py.exe -ErrorAction SilentlyContinue
+        if ($py) { & $py.Source -3 @cli }
+        else {
+            $python = Get-Command python.exe -ErrorAction SilentlyContinue
+            if (-not $python -or $python.Source -like '*\Microsoft\WindowsApps\*') { return }
+            & $python.Source @cli
+        }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "更新操作未完成，请查看提示，必要时运行 Start.bat doctor。" }
+    } catch { Write-Warning "本次跳过更新检查。" }
+}
+
 function Start-Box {
     Setup-Dirs $false
     $d = Get-EnvValue 'DATA_DIR'
@@ -230,7 +249,7 @@ function Start-Box {
 
     Ensure-Identity
     Test-Configuration
-    # 平时直接用本机已有的镜像启动，不检查更新（更新镜像请双击 windows\rebuild.bat）；只有第一次没有镜像时才构建
+    # 优先使用已有镜像，桌面打开后再检查更新。
     $img = Get-EnvValue 'DESKTOP_IMAGE'; if (-not $img) { $img = 'voiddeck-desktop:latest' }
     docker image inspect $img *> $null
     if ($LASTEXITCODE -ne 0) {
@@ -273,6 +292,7 @@ function Start-Box {
     if (-not $ready) { Fail "桌面未就绪，请检查代理和 docker compose logs --tail 80" }
     if (-not $NoBrowser -and $env:NO_BROWSER -ne "1") { Open-Desktop $url }
     Write-Host "VoidDeck 已启动：$url（建议用 Chrome 或 Edge 打开，剪贴板才能双向使用）" -ForegroundColor Green
+    Invoke-StartupUpdate
     Write-Host "首次使用请先在桌面内打开 Chrome 或 Chromium，等待扩展下载。运行 Start.bat doctor 检查应用与网络。"
     if (-not $NoBrowser) { Start-Sleep -Seconds 2 }
 }
@@ -323,8 +343,9 @@ function Test-FreePort([int]$Number) {
     try { $listener.Start(); return $true } catch { return $false } finally { $listener.Stop() }
 }
 
-if ($Action -in 'backup','rebuild','rollback','verify','restore','check-update','upgrade') {
+if ($Action -in 'backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check') {
     $cli = @('-u', (Join-Path $Root 'tools/maintenance.py'), $Action)
+    if ($Action -eq 'auto-check') { $cli += $Mode.ToLowerInvariant() }
     if ($Check) { $cli += '--check' }
     if ($Parts) { $cli += @('--parts', $Parts) }
     if ($List) { $cli += '--list' }

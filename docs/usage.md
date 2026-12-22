@@ -36,6 +36,29 @@ Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理�
 
 ## 升级与验证
 
+### 启动时自动检查
+
+默认开启。双击 `Start.command`、`Start.bat` 或在终端执行 `start` 时，先打开桌面，再从主机查询 GitHub 最新正式版。重新打开运行中的桌面也会检查。仅在发现新版时，**启动终端**会显示当前版本、可用版本和要重启的实例。
+
+| 输入后按回车 | 结果 |
+| --- | --- |
+| `Y` | 请先保存工作。确认后下载提示中的正式版，执行校验、自动备份、升级及失败回滚。完成后刷新桌面页面 |
+| 直接回车或 `N` | 本次跳过，不下载、不停机，下次启动仍会提示 |
+| `D` | 关闭这个项目目录内所有实例的启动检查。手动检查和升级仍然可用 |
+
+即使没有新版，也可以在项目目录管理设置。
+
+| 操作 | macOS / Linux | Windows |
+| --- | --- | --- |
+| 查看设置 | `bash voiddeck auto-check status` | `.\Start.bat auto-check` |
+| 关闭自动检查 | `bash voiddeck auto-check off` | `.\Start.bat auto-check -Mode off` |
+| 重新开启 | `bash voiddeck auto-check on` | `.\Start.bat auto-check -Mode on` |
+| 仅本次不联网检查版本 | `bash voiddeck start --no-update-check` | `.\Start.bat start -NoUpdateCheck` |
+
+- 关闭时在本机项目根目录记录 `.auto-check-disabled`。设置不写入代理配置，不打入分发包。也可设置环境变量 `VOIDDECK_AUTO_CHECK=0` 临时跳过检查。
+- 自动检查需要主机 Python 3.9+ 和 curl。没有 Python、输入或输出重定向时跳过交互检查。检测请求最多等待约 4 秒，不重试。断网、GitHub 限流或返回异常时仍可使用已启动的桌面。首次构建或应用安装仍需要网络。
+- 多实例启动只检查一次。Mac 选择“全部”会先打开所有桌面，再询问是否升级默认实例。其他实例按下方多实例说明逐个重建。
+
 ### 检查正式版
 
 在主机项目目录运行。需要 Python 3.9+、curl 和能访问 GitHub 的主机网络。检查只比较根目录 `VERSION` 与 [GitHub 最新正式版](https://github.com/cubebear/VoidDeck/releases/latest)的标签，忽略草稿和预发布。它不需要 Docker，也不会启动维护或下载分发包。

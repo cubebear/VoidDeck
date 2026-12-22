@@ -23,6 +23,7 @@ jobs:
           python3 tests/deployment.py
           python3 tests/restore_archive.py
           python3 tests/upgrade.py
+          python3 tests/startup_update.py
       - name: Verify source archives
         run: |
           python3 tools/package.py

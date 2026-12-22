@@ -7,6 +7,7 @@ from io import BytesIO
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 
@@ -25,21 +26,22 @@ def version(value):
     return tuple(map(int, value.split(".")))
 
 
-def fetch(url, limit):
+def fetch(url, limit, *, quick=False):
     # Ignore user curl config (in particular, never send stored credentials).
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / "download"
         result = subprocess.run(["curl.exe" if os.name == "nt" else "curl", "-q", "-fsSL",
-            "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "12",
-            "--max-time", "90", "--max-filesize", str(limit), "--retry", "2",
-            "-A", "VoidDeck-updater", "-o", str(dest), url])
+            "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "2" if quick else "12",
+            "--max-time", "3" if quick else "90", "--max-filesize", str(limit),
+            "--retry", "0" if quick else "2", "-A", "VoidDeck-updater", "-o", str(dest), url],
+            timeout=4 if quick else None, stderr=subprocess.DEVNULL if quick else None)
         require(result.returncode == 0 and dest.is_file() and dest.stat().st_size <= limit,
                 "GitHub 请求失败，请检查主机网络、API 限流或附件大小。")
         return dest.read_bytes()
 
 
-def latest():
-    data = json.loads(fetch(LATEST, 2**20))
+def latest(*, quick=False):
+    data = json.loads(fetch(LATEST, 2**20, quick=quick))
     require(isinstance(data, dict) and data.get("draft") is False and data.get("prerelease") is False,
             "未找到公开正式版。")
     tag = data["tag_name"]
@@ -217,17 +219,78 @@ class Upgrade:
                         "源码回退未完成，请检查备份中的 source.zip。")
 
 
-def run(instance, check):
+DISABLED = ROOT / ".auto-check-disabled"
+
+
+def preference(mode):
+    require(mode in ("on", "off", "status"), "请选择 on、off 或 status。")
+    if mode != "status":
+        require(not DISABLED.is_symlink(), "自动检查设置不能是软链接。")
+        if mode == "off":
+            # Exclusive creation avoids rewriting any existing local file.
+            if not DISABLED.exists():
+                with DISABLED.open("x", encoding="ascii") as out:
+                    out.write("VoidDeck auto-check off\n")
+        elif DISABLED.exists():
+            require(DISABLED.is_file() and DISABLED.read_bytes() in
+                    (b"VoidDeck auto-check off\n", b"VoidDeck auto-check off\r\n"),
+                    "设置文件内容异常，已保留原文件。")
+            DISABLED.unlink()
+    disabled = DISABLED.exists() or DISABLED.is_symlink()
+    print("当前目录的启动更新检查" + ("已关闭。" if disabled else "已开启。"))
+
+
+def startup(instance):
+    # Run only after the desktop is available. Never read unattended input.
+    if (not sys.stdin.isatty() or not sys.stdout.isatty() or
+            os.getenv("VOIDDECK_AUTO_CHECK") == "0" or
+            DISABLED.exists() or DISABLED.is_symlink()):
+        return
+    try:
+        local, number, assets, newer = query(quick=True)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+        print("本次未能检查更新，桌面可继续使用。可稍后运行 check-update。")
+        return
+    if not newer:
+        return
+    print(f"发现 VoidDeck 正式版 v{number}，当前为 v{local}。")
+    print(f"升级会自动备份并重启实例 {instance}，请先保存工作。")
+    try:
+        answer = input("[Y] 立即升级  [回车/N] 本次跳过  [D] 关闭启动检查  ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    if answer == "d":
+        preference("off")
+        print("重新开启请运行 bash voiddeck auto-check on 或 Start.bat auto-check -Mode on。")
+    elif answer in ("y", "yes"):
+        # Install only the exact release the user approved, with the normal
+        # digest, archive, lock, backup and rollback safeguards.
+        install_release(instance, local, number, assets)
+        print("请刷新已打开的桌面页面。")
+    else:
+        print("已跳过本次更新，下次启动仍会检查。")
+
+
+def query(*, quick=False):
     local = (ROOT / "VERSION").read_text(encoding="ascii").strip()
     current = version(local.removesuffix("-dev"))
-    number, assets = latest()
+    number, assets = latest(quick=quick)
+    return local, number, assets, version(number) >= current and local != number
+
+
+def run(instance, check):
+    local, number, assets, newer = query()
     print("本地源码 v" + local, "  GitHub 最新正式版 v" + number)
-    if version(number) < current or local == number:
+    if not newer:
         print("没有更新的正式版，保持现状。")
         return
     if check:
         print("有新版本。保存工作后运行 upgrade 即可升级。")
         return
+    install_release(instance, local, number, assets)
+
+
+def install_release(instance, local, number, assets):
     with lock(), tempfile.TemporaryDirectory(prefix="voiddeck-") as tmp:
         root = Path(tmp).resolve()
         require((ROOT / "VERSION").read_text().strip() == local, "本地版本已变化，请重新检查。")

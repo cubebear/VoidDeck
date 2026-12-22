@@ -11,10 +11,12 @@ dc exec -T desktop sh -ec '
   for d in /workspace/code /workspace/Downloads /workspace/Desktop /skills; do echo ok > "$d/marker"; done'
 cp "$dir/.env" "$tmp/env"
 cp "$dir/sing-box.json" "$tmp/settings"
+export HOST_CURL="$(command -v curl)"
 mkdir "$tmp/bin"
 cat > "$tmp/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 set -eu
+case "$*" in *http://127.0.0.1:*) exec "$HOST_CURL" "$@" ;; esac
 while [ "$1" != -o ]; do shift; done
 case "$3" in
   https://api.github.com/repos/cubebear/VoidDeck/releases/latest) file=latest ;;
@@ -58,7 +60,7 @@ PY
   PATH="$tmp/bin:$PATH" ./Upgrade.command --check </dev/null
   test "$(dc ps -q desktop)" = "$before"
   if [ "$phase" = success ]; then
-    PATH="$tmp/bin:$PATH" ./Upgrade.command "$name" </dev/null
+    PATH="$tmp/bin:$PATH" python3 -B tests/startup_update.py --accept "$name"
     good=$(current)
     test "$good" != "$initial"
     cp compose.yaml "$tmp/good-compose"

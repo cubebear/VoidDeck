@@ -8,6 +8,7 @@ usage() {
 VoidDeck  本地桌面
   bash voiddeck                         首次配置并启动，已有配置直接使用
   bash voiddeck start [实例] [选项]      启动，首次使用时创建实例
+  bash voiddeck auto-check [on|off|status]  管理当前目录的启动更新检查
   bash voiddeck check-update            查询 GitHub 最新正式版
   bash voiddeck upgrade [实例] [--check]  自动备份并升级，--check 只查版本
   bash voiddeck backup|rebuild|rollback [实例] [--check]    备份、重建或回滚镜像
@@ -24,6 +25,7 @@ VoidDeck  本地桌面
   --port 3080                 首次设置本机桌面端口
   --scale 1|2                 首次设置普通屏或高分屏
   --no-browser                只输出桌面地址
+  --no-update-check           本次启动不检查更新
 也可设置 VOIDDECK_PROXY、VOIDDECK_BUILD_PROXY、VOIDDECK_PORT、VOIDDECK_SCALE、NO_BROWSER=1。
 HELP
 }
@@ -32,7 +34,7 @@ action="${1:-start}"
 [ "$#" -eq 0 ] || shift
 case "$action" in
   help|-h|--help) usage; exit 0 ;;
-  backup|rebuild|rollback|verify|restore|check-update|upgrade)
+  backup|rebuild|rollback|verify|restore|check-update|upgrade|auto-check)
     command -v python3 >/dev/null || fail "维护操作需要 Python 3.9 或更新版本。"
     exec python3 -u tools/maintenance.py "$action" "$@" ;;
   start|doctor|status|logs|stop|proxy) ;;
@@ -44,6 +46,7 @@ if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then name="$1"; shift; fi
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-browser) NO_BROWSER=1 ;;
+    --no-update-check) VOIDDECK_AUTO_CHECK=0 ;;
     --proxy|--port|--scale|--build-proxy)
       [ -n "${2:-}" ] || fail "$1 缺少参数"
       case "$1" in

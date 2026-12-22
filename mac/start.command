@@ -9,7 +9,8 @@ ALLOW_ALL=1 instance_pick "${1:-}"
 if [ "$PICKED" = all ]; then
   ensure_docker
   first_run_default
-  for i in $(instance_list); do start_instance "$i"; done
+  for i in $(instance_list); do VOIDDECK_AUTO_CHECK=0 start_instance "$i"; done
+  startup_update default
 else
   bash voiddeck start "$PICKED" || exit 1
 fi

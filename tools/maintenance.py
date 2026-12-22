@@ -457,7 +457,7 @@ class Maintenance:
 def main():
     require(sys.version_info >= (3, 9), "维护操作需要 Python 3.9 或更新版本。")
     parser = argparse.ArgumentParser(description="VoidDeck 本地维护")
-    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade"])
+    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade", "startup-update", "auto-check"])
     parser.add_argument("instance", nargs="?", default="default")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--snapshot", help="指定备份目录名")
@@ -471,6 +471,13 @@ def main():
             "实例名不合法。")
     require(not args.snapshot or args.action in ("rollback", "verify", "restore"), "该操作不接受 --snapshot。")
     os.umask(0o077)
+    if args.action in ("startup-update", "auto-check"):
+        from upgrade import preference, startup
+        if args.action == "auto-check":
+            preference("status" if args.instance == "default" else args.instance)
+        else:
+            startup(args.instance)
+        return
     if args.action in ("check-update", "upgrade"):
         from upgrade import run
         run(args.instance, args.check or args.action == "check-update")
