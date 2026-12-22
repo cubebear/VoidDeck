@@ -12,6 +12,7 @@ python3 tests/deployment.py
 python3 tests/restore_archive.py
 python3 tests/upgrade.py
 python3 tests/startup_update.py
+python3 tests/cleanup.py
 python3 tests/release.py
 python3 tools/release_check.py
 ```
@@ -23,6 +24,7 @@ python3 tools/release_check.py
 ```bash
 bash tests/smoke.sh
 bash tests/maintenance.sh
+bash tests/cleanup.sh
 bash tests/restore.sh
 bash tests/upgrade.sh
 ```

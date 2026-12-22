@@ -84,7 +84,7 @@ Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理�
 
 ### 从 v1.0.3 升级
 
-1. 保存工作，正常启动桌面。在终端看到 v1.0.4 后输入 `Y` 并回车。也可双击 `Upgrade.command` 或 `Upgrade.bat`。无需清理 Docker 缓存、删除容器或修改代理。
+1. 保存工作，正常启动桌面。在终端看到 v1.0.4 或更新的正式版后输入 `Y` 并回车。也可双击 `Upgrade.command` 或 `Upgrade.bat`。无需清理 Docker 缓存、删除容器或修改代理。
 2. 等待自动备份、切换和自检完成，再刷新原桌面页面。若上一次升级失败并已自动回滚，确认原桌面可用后即可重试。直接复制新版本源码的用户请执行 `rebuild` 应用镜像。
 3. v1.0.4 在桌面服务上增加版本标签，让旧升级器也能识别服务变化。此后升级、重建、手动和自动回滚都通过 `--force-recreate --no-deps` 只重建 `desktop`。即使构建命中缓存，切换前后的桌面容器 ID 也应不同。相同内容的镜像 ID 可以相同，实际运行的镜像必须匹配目标镜像。
 4. 若提示复用了旧容器、镜像不符或卷挂载不一致，先确认是否显示“已恢复原镜像”，再运行 `doctor` 和 `verify` 检查桌面及备份。保留原数据卷和历史镜像。日常启动、检查更新和维护预检不会强制替换容器。
@@ -126,6 +126,7 @@ v1.0.1 及更早的安装没有升级入口。先执行 `backup` 和 `verify`，
 | 独立备份 | [backup.command](../mac/backup.command) | [backup.bat](../windows/backup.bat) | `bash voiddeck backup` |
 | 校验备份 | [verify.command](../mac/verify.command) | [verify.bat](../windows/verify.bat) | `bash voiddeck verify` |
 | 备份并重建 | [rebuild.command](../mac/rebuild.command) | [rebuild.bat](../windows/rebuild.bat) | `bash voiddeck rebuild` |
+| 预览并确认清理 | [Cleanup.command](../Cleanup.command) | [Cleanup.bat](../Cleanup.bat) | `bash voiddeck cleanup` |
 | 备份并切回旧镜像 | [rollback.command](../mac/rollback.command) | [rollback.bat](../windows/rollback.bat) | `bash voiddeck rollback` |
 
 ### 第一次维护
@@ -161,7 +162,7 @@ bash voiddeck rebuild work --check
 
 ### 备份位置与校验
 
-默认保存在 Mac / Linux 的 `~/voiddeck-backups/` 或 Windows 的 `%USERPROFILE%\voiddeck-backups\`。可以通过 `VOIDDECK_BACKUP_DIR` 指定其他持久目录，后续维护也要使用同一目录。请放在项目目录和 `DATA_DIR` 之外。建议预留至少一份未压缩数据的空间，另留镜像构建余量。脚本不会自动删除旧备份。
+默认保存在 Mac / Linux 的 `~/voiddeck-backups/` 或 Windows 的 `%USERPROFILE%\voiddeck-backups\`。可以通过 `VOIDDECK_BACKUP_DIR` 指定其他持久目录，后续维护也要使用同一目录。请放在项目目录和 `DATA_DIR` 之外。建议预留至少一份未压缩数据的空间，另留镜像构建余量。备份和升级不会自动删除旧备份。需要腾出空间时，使用[清理功能](#清理历史备份和旧镜像)。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -184,6 +185,46 @@ bash voiddeck rollback --snapshot "备份目录名" --check
 .\Start.bat verify -Snapshot "备份目录名"
 .\Start.bat rollback -Snapshot "备份目录名" -Check
 ```
+
+### 清理历史备份和旧镜像
+
+在原安装目录中双击 **[Cleanup.command](../Cleanup.command)**（Mac）或 **[Cleanup.bat](../Cleanup.bat)**（Windows）。先启动 Docker，保留原来的实例容器和备份目录。清理无需停止桌面，也不会创建新备份。Mac 可选择一个实例，Windows 使用默认实例。
+
+1. 输入保留数量（1–9999），直接回车采用 3。每次独立选择。
+2. 核对实例名和备份目录，查看每份备份的大小、镜像 ID 前缀、保留或跳过原因，以及预计可清理的文件大小。校验要读取备份内容，大目录会花些时间。
+3. **删除不可撤销。** 仅在确认清单正确后，输入窗口显示的完整确认词。例如 `CLEAN default 2` 表示删除默认实例的 **2 份** 备份和配套历史标签。此处数字是待删数量。回车、输入不匹配或非交互环境均不删除。确认后会重新核对清单。
+
+只看空间和清单用 `--check` 或 `-Check`。去掉检查参数才会询问是否执行。
+
+```bash
+bash voiddeck cleanup --check
+bash voiddeck cleanup work --keep 5 --check
+bash voiddeck cleanup --keep 3
+```
+
+```powershell
+.\Start.bat cleanup -Keep 5 -Check
+.\Start.bat cleanup -Keep 3
+```
+
+**为什么保留的份数可能更多？** 脚本分别保留最近 N 份通过核验的备份和最近 N 个不同于当前镜像的回滚版本，取两组的并集。连续备份同一镜像只占一个版本名额。优先选择成功切换前的镜像，不足时补充可用 `rollback --snapshot` 指定的版本。每个曾备份的共享目录（如 `shared/code`）还会保留最近一份包含它的有效备份。例如最近 3 份备份只包含两个历史版本时，通常还会多留一份以保住第 3 个版本。
+
+**长期保留某份备份**，在该备份子目录中创建名为 `.keep` 的空文件，重新预览确认显示“已锁定”。移走此标记后它才重新参与筛选。锁定的备份不占保留名额。下面的命令使用默认备份位置，请先替换目录名。
+
+```bash
+touch "$HOME/voiddeck-backups/备份目录名/.keep"
+```
+
+```powershell
+New-Item -ItemType File -Path "$HOME\voiddeck-backups\备份目录名\.keep"
+```
+
+**保护范围**
+
+- 仅处理当前 Docker 引擎、实例和配置卷对应的标准备份。会核对 SHA-256、备份清单、镜像 ID 和同名历史标签。不会在预览中启动历史镜像。重要版本可另用 `rollback --snapshot "备份目录名" --check` 做运行预检。
+- 旧式手工备份、未完成目录、无备份记录的镜像均不处理。链接、额外文件、校验失败、标签丢失或指向改变的备份会跳过。请手动核实异常项。保持备份目录可信，操作期间不要手动移动文件或更改镜像标签。
+- 只移除待删备份对应的 `voiddeck-history` 标签，不强制删除镜像，不清理容器、数据卷、构建缓存或其他项目。容器引用的旧镜像会保留。当前镜像如有独立桌面标签，可以移除多余的历史标签。Docker 共享层和其他引用可能仍占空间，预估值只统计待删备份文件。
+- 按从旧到新的顺序逐份处理。遇到错误即停止，已完成的删除无法撤销。如果中断后发现 `.deleting-` 字样的隐藏目录，请先核对残留文件与镜像标签。后续清理会忽略这些目录。
 
 ### 维护故障与数据恢复
 

@@ -6,6 +6,8 @@
 !/.github/workflows/check.yml
 !/.gitignore
 !/CONTRIBUTING.md
+!/Cleanup.bat
+!/Cleanup.command
 !/LICENSE
 !/NOTICE.md
 !/README.md
@@ -48,6 +50,7 @@
 !/mac/backup.command
 !/mac/check-update.command
 !/mac/check.command
+!/mac/cleanup.command
 !/mac/config.command
 !/mac/lib-deploy.sh
 !/mac/lib-dirs.sh
@@ -65,6 +68,8 @@
 !/proxy/resolv.conf
 !/proxy/sing-box.json.example
 !/tests/check.py
+!/tests/cleanup.py
+!/tests/cleanup.sh
 !/tests/deployment.py
 !/tests/fixture.sh
 !/tests/maintenance.sh
@@ -75,6 +80,7 @@
 !/tests/startup_update.py
 !/tests/upgrade.py
 !/tests/upgrade.sh
+!/tools/cleanup.py
 !/tools/diagnose.sh
 !/tools/input-repro/README.md
 !/tools/input-repro/bulk.py
@@ -97,6 +103,7 @@
 !/windows/backup.bat
 !/windows/check-update.bat
 !/windows/check.bat
+!/windows/cleanup.bat
 !/windows/config.bat
 !/windows/rebuild.bat
 !/windows/restore.bat

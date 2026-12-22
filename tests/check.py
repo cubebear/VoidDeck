@@ -20,9 +20,10 @@ def check_source():
     for path in ("voiddeck", "windows/voiddeck.ps1", "mac/start.command", "Start.command", "Start.bat", "Upgrade.command", "Upgrade.bat"):
         assert (ROOT / path).is_file(), path
     assert os.access(ROOT / "voiddeck", os.X_OK)
-    assert os.access(ROOT / "Upgrade.command", os.X_OK)
-    run("bash", "-n", "Upgrade.command")
-    assert r"windows\upgrade.bat" in (ROOT / "Upgrade.bat").read_text()
+    for entry in ("Upgrade", "Cleanup"):
+        assert os.access(ROOT / (entry + ".command"), os.X_OK)
+        run("bash", "-n", entry + ".command")
+        assert "windows\\" + entry.lower() + ".bat" in (ROOT / (entry + ".bat")).read_text()
     assert 'org.opencontainers.image.title="VoidDeck"' in (ROOT / "desktop/Dockerfile").read_text()
     assert (ROOT / "LICENSE").read_bytes() == (ROOT / "desktop/LICENSE").read_bytes()
     for folder in ("desktop", "mac", "windows", "proxy"):

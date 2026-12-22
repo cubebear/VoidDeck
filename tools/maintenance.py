@@ -50,7 +50,7 @@ def checksums(folder):
         f"{digest(p)}  {p.name}\n" for p in files), encoding="ascii")
 
 
-def verify_files(folder):
+def verify_files(folder, quiet=False):
     require(folder.is_dir() and not folder.is_symlink(), "未找到指定备份。")
     require(not (folder / "SHA256SUMS").is_symlink(), "校验清单不能为软链接。")
     names = set()
@@ -68,7 +68,8 @@ def verify_files(folder):
     require(required <= names, "备份校验清单不完整。")
     with tarfile.open(folder / "settings.tar.gz") as archive:
         require(any(Path(m.name).name == ".env" for m in archive), "缺少 .env 备份。")
-    print("备份校验通过", folder)
+    if not quiet:
+        print("备份校验通过", folder)
 
 
 def lock():
@@ -465,14 +466,16 @@ class Maintenance:
 def main():
     require(sys.version_info >= (3, 9), "维护操作需要 Python 3.9 或更新版本。")
     parser = argparse.ArgumentParser(description="VoidDeck 本地维护")
-    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade", "startup-update", "auto-check"])
+    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade", "startup-update", "auto-check", "cleanup"])
     parser.add_argument("instance", nargs="?", default="default")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--snapshot", help="指定备份目录名")
     parser.add_argument("--parts", help="profile,work,proxy 或 all")
     parser.add_argument("--list", action="store_true", help="列出历史备份")
     parser.add_argument("--include-shares", action="store_true", help="备份时包含已挂载的工作目录")
+    parser.add_argument("--keep", help="清理时保留的备份和不同回滚版本数量（默认 3）")
     args = parser.parse_args()
+    require(args.keep is None or args.action == "cleanup", "仅 cleanup 接受 --keep。")
     require(not (args.parts or args.list) or args.action == "restore", "仅 restore 接受 --parts 或 --list。")
     require(not args.include_shares or args.action == "backup", "仅 backup 接受 --include-shares。")
     require(re.fullmatch("[a-z0-9][a-z0-9-]{0,19}", args.instance) and args.instance != "all",
@@ -494,6 +497,10 @@ def main():
         require(BASE.is_dir(), "备份目录尚不存在 " + str(BASE))
         from restore import select
         select(args)
+        return
+    if args.action == "cleanup":
+        from cleanup import run
+        run(args)
         return
     with lock():
         if args.action == "verify" and args.snapshot:

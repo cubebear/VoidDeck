@@ -3,7 +3,7 @@
 #   -Action config ：重新设置目录，然后重启
 #   -Action backup/rebuild/rollback/verify 使用同一套跨平台维护脚本
 param(
-    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','doctor','stop','status','logs','proxy')][string]$Action = 'start',
+    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup','doctor','stop','status','logs','proxy')][string]$Action = 'start',
     [string]$Proxy = $env:VOIDDECK_PROXY,
     [string]$BuildProxy = $env:VOIDDECK_BUILD_PROXY,
     [string]$DesktopPort = $env:VOIDDECK_PORT,
@@ -11,6 +11,7 @@ param(
     [switch]$Check,
     [string]$Snapshot,
     [string]$Parts,
+    [string]$Keep,
     [switch]$List,
     [switch]$IncludeShares,
     [switch]$NoUpdateCheck,
@@ -343,10 +344,14 @@ function Test-FreePort([int]$Number) {
     try { $listener.Start(); return $true } catch { return $false } finally { $listener.Stop() }
 }
 
-if ($Action -in 'backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check') {
+if ($Action -in 'backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup') {
     $cli = @('-u', (Join-Path $Root 'tools/maintenance.py'), $Action)
     if ($Action -eq 'auto-check') { $cli += $Mode.ToLowerInvariant() }
     if ($Check) { $cli += '--check' }
+    if ($PSBoundParameters.ContainsKey('Keep')) {
+        if ($Keep -notmatch '^[1-9][0-9]{0,3}$') { Fail "保留数量应为 1–9999。" }
+        $cli += @('--keep', $Keep)
+    }
     if ($Parts) { $cli += @('--parts', $Parts) }
     if ($List) { $cli += '--list' }
     if ($IncludeShares) { $cli += '--include-shares' }

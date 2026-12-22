@@ -16,6 +16,7 @@ VoidDeck  本地桌面
   bash voiddeck backup [实例] --include-shares            同时备份已挂载的主机工作目录
   bash voiddeck verify [实例] [--snapshot 目录名]           校验备份
   bash voiddeck rollback [实例] --snapshot 目录名           切回指定历史镜像
+  bash voiddeck cleanup [实例] [--keep N] [--check]      预览并确认清理，--check 只预览
   bash voiddeck doctor [实例]           检查环境、配置与运行状态
   bash voiddeck status|logs|stop [实例]  查看状态、最近日志或停止
   bash voiddeck proxy [实例] [选项]      为已停止的实例重新配置代理
@@ -34,7 +35,7 @@ action="${1:-start}"
 [ "$#" -eq 0 ] || shift
 case "$action" in
   help|-h|--help) usage; exit 0 ;;
-  backup|rebuild|rollback|verify|restore|check-update|upgrade|auto-check)
+  backup|rebuild|rollback|verify|restore|check-update|upgrade|auto-check|cleanup)
     command -v python3 >/dev/null || fail "维护操作需要 Python 3.9 或更新版本。"
     exec python3 -u tools/maintenance.py "$action" "$@" ;;
   start|doctor|status|logs|stop|proxy) ;;

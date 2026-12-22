@@ -14,6 +14,8 @@
 
 ## 检查更新与一键升级
 
+**v1.0.5 新增[一键清理](docs/usage.md#清理历史备份和旧镜像)。** 双击项目根目录的 `Cleanup.command` 或 `Cleanup.bat`，先查看待删清单、空间估算和保留的回滚版本。清理不会随升级自动执行。
+
 **v1.0.4 修复了升级时复用旧容器的问题。** 升级、重建和镜像回滚时，VoidDeck 会重新创建桌面容器，核对容器 ID、目标镜像和挂载。网关和原数据卷继续使用。日常启动和检查更新不会强制重建。v1.0.3 用户可直接在启动提示中确认升级，详见[升级说明](docs/usage.md#从-v103-升级)。
 
 **启动时自动检查**。桌面打开后，启动窗口会查询 GitHub 正式版。发现新版时，输入 `Y` 备份并升级，按回车或 `N` 跳过本次，输入 `D` 关闭当前目录的自动检查。网络异常时继续使用现有桌面。可随时[重新开启或关闭检查](docs/usage.md#启动时自动检查)。
@@ -75,8 +77,11 @@ bash voiddeck stop
 
 ## 维护与迁移
 
+**[清理历史备份和旧镜像](docs/usage.md#清理历史备份和旧镜像)**。双击 [Cleanup.command](Cleanup.command)（Mac）或 [Cleanup.bat](Cleanup.bat)（Windows），输入保留数量，查看空间估算和逐项清单。默认保留最近 3 份有效备份和 3 个不同的历史镜像版本。回车取消删除。重要备份可用 `.keep` 锁定。清理期间桌面可继续使用。
+
 | 要做的事 | macOS / Linux | Windows PowerShell |
 | --- | --- | --- |
+| 只预览清理 | `bash voiddeck cleanup --keep 3 --check` | `.\Start.bat cleanup -Keep 3 -Check` |
 | 查看历史备份 | `bash voiddeck restore --list` | `.\Start.bat restore -List` |
 | 创建备份 | `bash voiddeck backup` | `.\Start.bat backup` |
 | 校验备份 | `bash voiddeck verify` | `.\Start.bat verify` |
