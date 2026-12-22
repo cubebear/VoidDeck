@@ -8,6 +8,8 @@
 
 ## 生成与校验
 
+正式发布前把根目录 `VERSION` 改为 `X.Y.Z`，与 GitHub 标签 `vX.Y.Z` 对应。开发期间使用下一版的 `X.Y.Z-dev`。正式包请保留 `tools/upgrade.py`、版本文件和发行清单。上传全部附件并确认摘要可用后再设为最新正式版。用已有安装的 `check-update` 核对版本，在隔离实例实测 `upgrade`。
+
 先执行[贡献指南](../CONTRIBUTING.md)中的测试，再运行以下命令。
 
 ```bash

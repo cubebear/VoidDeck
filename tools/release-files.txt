@@ -9,6 +9,9 @@ README.md
 SECURITY.md
 Start.bat
 Start.command
+Upgrade.bat
+Upgrade.command
+VERSION
 compose.dmi.yaml
 compose.volume.yaml
 compose.yaml
@@ -40,6 +43,7 @@ docs/input-drop.md
 docs/releasing.md
 docs/usage.md
 mac/backup.command
+mac/check-update.command
 mac/check.command
 mac/config.command
 mac/lib-deploy.sh
@@ -53,6 +57,7 @@ mac/rollback.command
 mac/start.command
 mac/stop.command
 mac/update.command
+mac/upgrade.command
 mac/verify.command
 proxy/resolv.conf
 proxy/sing-box.json.example
@@ -64,6 +69,8 @@ tests/release.py
 tests/restore.sh
 tests/restore_archive.py
 tests/smoke.sh
+tests/upgrade.py
+tests/upgrade.sh
 tools/diagnose.sh
 tools/input-repro/README.md
 tools/input-repro/bulk.py
@@ -81,8 +88,10 @@ tools/release-files.txt
 tools/release_check.py
 tools/restore.py
 tools/restore_volume.py
+tools/upgrade.py
 voiddeck
 windows/backup.bat
+windows/check-update.bat
 windows/check.bat
 windows/config.bat
 windows/rebuild.bat
@@ -91,6 +100,7 @@ windows/rollback.bat
 windows/start.bat
 windows/stop.bat
 windows/update.bat
+windows/upgrade.bat
 windows/verify.bat
 windows/voiddeck.ps1
 windows/wslconfig-example.txt

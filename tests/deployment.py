@@ -201,7 +201,7 @@ function Invoke-WebRequest { [PSCustomObject]@{ Content = '/*dpr*/' } }
 exit $LASTEXITCODE
 """)
     cli = ["pwsh","-NoProfile","-NonInteractive","-File",str(harness)]
-    for action in ("backup", "rebuild", "rollback", "verify", "restore"):
+    for action in ("backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade"):
         invoke(root, cli + [action])
         args = (root / "pyargs").read_text().splitlines()
         assert args == ["-3", "-u", str(root / "tools/maintenance.py"), action], args

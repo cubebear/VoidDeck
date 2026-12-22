@@ -13,7 +13,11 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-instance_pick "$name"
+if [ "$action" = check-update ] || { [ "$action" = upgrade ] && [ "${args[0]:-}" = --check ]; }; then
+  PICKED="${name:-default}"
+else
+  instance_pick "$name"
+fi
 bash voiddeck "$action" "$PICKED" "${args[@]}"
 rc=$?
 if [ -t 0 ]; then echo "按回车关闭"; read -r; fi

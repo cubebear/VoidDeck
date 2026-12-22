@@ -17,9 +17,12 @@ def run(*args, cwd=ROOT, env=None):
 def check_source():
     blocked = re.compile(r"抖音|吉豆茄|douyin|gc-notice|show_notice|notice_hidden|LICENSE_KEY|"
                          r"Test-AuthorMode|DESKTOP_SHORTCUT|web-notice|box-wallpaper|about-this-desktop", re.I)
-    for path in ("voiddeck", "windows/voiddeck.ps1", "mac/start.command", "Start.command", "Start.bat"):
+    for path in ("voiddeck", "windows/voiddeck.ps1", "mac/start.command", "Start.command", "Start.bat", "Upgrade.command", "Upgrade.bat"):
         assert (ROOT / path).is_file(), path
     assert os.access(ROOT / "voiddeck", os.X_OK)
+    assert os.access(ROOT / "Upgrade.command", os.X_OK)
+    run("bash", "-n", "Upgrade.command")
+    assert r"windows\upgrade.bat" in (ROOT / "Upgrade.bat").read_text()
     assert 'org.opencontainers.image.title="VoidDeck"' in (ROOT / "desktop/Dockerfile").read_text()
     assert (ROOT / "LICENSE").read_bytes() == (ROOT / "desktop/LICENSE").read_bytes()
     for folder in ("desktop", "mac", "windows", "proxy"):

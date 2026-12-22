@@ -36,13 +36,36 @@ Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理�
 
 ## 升级与验证
 
-**从 v1.0.0 升级到 v1.0.1**。修复同时涉及桌面镜像与 Compose 参数。请从当前实例的原项目目录执行下列步骤。重启旧容器或更新桌面应用不会替换镜像里的初始化脚本。
+### 检查正式版
 
-1. 保存工作，用 `bash voiddeck backup` 或 `.\Start.bat backup` 创建备份，再用 `verify` 校验。共享目录默认单独保管。不要删除现有卷或执行 `docker compose down -v`。
-2. 在原目录更新版本控制下的源码。Git 安装可先确认工作树干净，运行 `git fetch --tags origin` 和 `git merge --ff-only v1.0.1`。压缩包安装请核验附件，解压到临时目录后把包内源码复制到原目录，包含隐藏文件。保留原有 `.env`、`.docker-context`、`compose.override.yaml`、`proxy/sing-box.json` 和 `instances/`，不要用新目录替换整个旧目录。
-3. 确认原网关运行，使用 `bash voiddeck rebuild` 或 `.\Start.bat rebuild`。若有多套桌面，逐套在动作后指定实例名。镜像切换前会自动再次备份。完成后运行 `doctor`。
-4. 在桌面终端以普通用户进入 `/workspace/code`，确认可以创建和删除一个临时文件。也可检查 `/workspace/Desktop`、`/workspace/Downloads` 和 `/skills`。请勿对共享目录执行递归改属主或全局放开权限。
-5. 在桌面终端运行 `box-check`。看到“只读挂载 就绪”表示 DMI 视图已只读挂载。“未单独挂载”表示没有独立挂载，部分引擎不提供该目录。“未标记为只读”表示存在挂载但缺少只读标志，请检查 DMI 覆盖配置并重建。详细输出可能包含设备标识，请勿公开。
+在主机项目目录运行。需要 Python 3.9+、curl 和能访问 GitHub 的主机网络。检查只比较根目录 `VERSION` 与 [GitHub 最新正式版](https://github.com/cubebear/VoidDeck/releases/latest)的标签，忽略草稿和预发布。它不需要 Docker，也不会启动维护或下载分发包。
+
+| 操作 | macOS / Linux | Windows |
+| --- | --- | --- |
+| 只查版本 | `bash voiddeck check-update` | `.\Start.bat check-update` |
+| 只查版本的另一种写法 | `bash voiddeck upgrade --check` | `.\Start.bat upgrade -Check` |
+| 备份并执行升级 | `bash voiddeck upgrade` | `.\Start.bat upgrade` |
+
+只检查时，Mac 双击 [check-update.command](../mac/check-update.command)，Windows 双击 [check-update.bat](../windows/check-update.bat)。直接升级时，在项目根目录双击 [Upgrade.command](../Upgrade.command) 或 [Upgrade.bat](../Upgrade.bat)。原有平台子目录里的升级入口仍可用。`upgrade` 自带检查，无需先运行 `check-update`。本地版本相同或更高时直接退出。`X.Y.Z-dev` 可以升级到同号正式版。
+
+### 执行升级
+
+1. **保存工作并保持桌面和网关运行**。停止向共享目录写文件。为所有挂载数据、备份和新镜像预留空间。升级会替换[发行清单](../tools/release-files.txt)管理的源码，包括你改过的脚本。请先另存自己的改动。Git 工作树会显示文件变化，升级器不会提交代码或移动分支。
+2. **运行一次升级**。工具通过主机下载官方 `VoidDeck.zip` 和 `SHA256SUMS`，核对 GitHub 附件摘要、校验清单、包内版本和文件路径。沿用当前构建代理，用独立镜像标签构建。停机前，脚本在项目目录内准备好新版文件和回退副本。下载、校验、准备文件或构建失败时，原桌面继续运行。
+3. **等待自动备份及切换**。脚本短暂停止目标桌面，备份原源码、实例配置、代理、登录资料、工作卷及已挂载的主机工作目录，校验后再切换。保留 `.env`、`.docker-context`、`compose.override.yaml`、代理 JSON、原网关和卷挂载。新版要求调整网关或挂载时会中止，按该版发布说明手动迁移。
+4. **检查结果**。切换后核对源码、镜像、挂载、桌面网页、XFCE、身份和关键用户文件。成功后刷新原地址，运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`，检查应用登录和工作文件。第三方会话仍可能到期。单独的外网诊断失败会提示排查代理，保留已通过本机自检的新桌面。
+
+**多实例**。例如 `bash voiddeck upgrade work` 只备份和切换 `work`。项目源码及版本号由同目录的实例共享。其他实例请逐个执行 `bash voiddeck rebuild 实例名` 以应用同版镜像，每次重建也会备份。共享同一镜像标签的实例下次创建容器会用新标签。不要同时运行多个维护或启动任务。
+
+**失败怎么办**。备份阶段失败会尝试重启原桌面。源码切换、镜像切换或本机自检失败时，脚本会用事先准备的副本恢复旧源码，切回原镜像并检查旧桌面。看到“已恢复原镜像”表示自动回滚完成，升级命令仍返回失败。原数据卷和主机文件继续使用，避免覆盖更新期间产生的文件。需要还原资料时，按[恢复说明](#从历史备份恢复与换机迁移)选择升级前的备份。断电、强制结束进程或 Docker 中断可能阻止自动回退。先恢复 Docker，校验备份，将 `source.zip` 解压到临时目录，核对后将其中的旧源码复制回原目录。必要时用 `rollback --snapshot 备份目录名` 切回原镜像。单独使用 `rollback` 只切换镜像。
+
+### 旧版首次接入
+
+v1.0.1 及更早的安装没有升级入口。先执行 `backup` 和 `verify`，有主机工作目录时给 `backup` 加 `--include-shares`（Windows 用 `-IncludeShares`）。从可信来源取得包含 `VERSION` 和 `tools/upgrade.py` 的新包，校验后解压到临时目录。把包内源码及隐藏文件复制到原项目目录，保留私有配置、`instances/` 和所有数据目录。然后运行 `bash voiddeck rebuild` 或 `.\Start.bat rebuild` 应用这一版镜像。之后即可使用一键升级。请勿删除原卷或运行 `docker compose down -v`。
+
+### 验证工作卷和 DMI
+
+在桌面终端以普通用户检查 `/workspace/code`、`/workspace/Desktop`、`/workspace/Downloads` 和 `/skills` 能否创建和删除临时文件。运行 `box-check` 查看 DMI 状态。“只读挂载 就绪”表示正常。“未单独挂载”表示当前引擎可能未提供该目录。“未标记为只读”请检查 DMI 覆盖配置并重建。详细输出可能包含设备标识，请勿公开。
 
 **权限修复的范围**。空命名卷继承镜像预设的用户权限。每次启动时，初始化脚本只对能确认属于当前实例的可写工作卷进行检查，包括从历史备份恢复的新卷。仅处理原属 `root:root` 的卷根目录，保留权限位和内部文件的所有权，不跟随软链接。绑定的主机目录、自定义属主、只读挂载和不能确认来源的目录均不会被自动改权。若仍无法写入，请先检查共享来源、卷内文件权限和 Docker 文件共享设置。
 
@@ -112,12 +135,13 @@ bash voiddeck rebuild work --check
 
 | 文件 | 内容 |
 | --- | --- |
+| `source.zip` | 一键升级时额外保存的原项目源码及版本号 |
 | `settings.tar.gz` | 对应实例的 .env、代理 JSON、DNS、Compose 文件及已有的本地 Docker 上下文文件 |
 | `volumes.tar.gz` | `config/` 保存用户资料及 Claude Code，包括自定义 DATA_DIR。其余命名卷在 `volumes/<卷名>/`，按实际挂载包含网关、DMI 和工作卷 |
 | `manifest.json` | 实例、引擎、挂载、配置摘要和镜像 ID、历史标签 |
 | `profile.sha256`、`SHA256SUMS` | 关键用户文件摘要和备份完整性校验清单 |
 
-**备份包含凭据，未另行加密，请勿分享。** 显式挂载的宿主机目录默认另行保存，也可在备份时选用 `--include-shares`。宿主机 SSH 设置和 Docker 镜像本体需要另行保存。回滚依赖同一引擎内保留的 `voiddeck-history` 镜像标签。清理 Docker 镜像前先确认不再需要对应版本。
+**备份包含凭据，未另行加密，请勿分享。** 一键升级包含已挂载的工作目录。其他维护操作默认由用户另行保存宿主机目录，也可在备份时选用 `--include-shares`。宿主机 SSH 设置和 Docker 镜像本体需要另行保存。回滚依赖同一引擎内保留的 `voiddeck-history` 镜像标签。清理 Docker 镜像前先确认不再需要对应版本。
 
 校验默认选择本实例最新的完成备份。要指定历史版本，把下例中的“备份目录名”替换为备份根目录下的文件夹名，不能填完整路径。指定目录校验可在 Docker 停止时执行。
 

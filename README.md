@@ -12,12 +12,20 @@
 - **分开保存不同环境**。macOS 和 Linux 可创建多个实例，分别管理代理、端口、浏览器资料和工作卷。Windows 向导管理默认实例。
 - **备份后再升级**。支持重建、镜像回滚和选择性恢复。换机时可以只迁移个人资料和工作文件，继续使用新机的代理。
 
-## v1.0.1 更新
+## 检查更新与一键升级
 
-- **工作卷写权限**。新建、重启或从旧备份恢复后，桌面用户可在默认工作卷中创建文件。初始化只调整符合条件的卷根目录，跳过宿主机共享目录、只读卷和自定义属主。
-- **DMI 自检**。简版和详细自检按同一挂载记录判断只读状态，能区分只读、可写和未单独挂载。
+保存工作后，双击项目根目录的 **[Upgrade.command](Upgrade.command)**（Mac）或 **[Upgrade.bat](Upgrade.bat)**（Windows）。它会先检查 GitHub，有更新才会备份并切换。只想查看版本时，使用下表的检查入口。
 
-已有实例请先备份，更新源码及 Compose 文件，再运行 `bash voiddeck rebuild` 或 `.\Start.bat rebuild`。参阅[升级与验证](docs/usage.md#升级与验证) · [下载正式版](https://github.com/cubebear/VoidDeck/releases/tag/v1.0.1)。
+| 主机 | 只检查正式版 | 自动备份并升级 |
+| --- | --- | --- |
+| macOS 双击 | [check-update.command](mac/check-update.command) | [Upgrade.command](Upgrade.command) |
+| Windows 双击 | [check-update.bat](windows/check-update.bat) | [Upgrade.bat](Upgrade.bat) |
+| macOS / Linux 终端 | `bash voiddeck check-update` | `bash voiddeck upgrade` |
+| Windows 终端 | `.\Start.bat check-update` | `.\Start.bat upgrade` |
+
+升级时请保持目标桌面运行。主机需要 Python 3.9+ 和 curl。脚本会核验 [GitHub 最新正式版](https://github.com/cubebear/VoidDeck/releases/latest)的下载包，在本机构建新镜像。切换前备份源码、代理、登录资料和工作文件，沿用原数据挂载。切换失败自动恢复旧源码和镜像。
+
+首次从 v1.0.1 或更早版本接入、使用多实例或自己改过源码，请先看[升级与验证](docs/usage.md#升级与验证)。桌面里的 `Update Claude` 单独更新应用。
 
 ## 快速启动
 
@@ -72,7 +80,7 @@ bash voiddeck stop
 | 备份并重建 | `bash voiddeck rebuild` | `.\Start.bat rebuild` |
 | 备份并回滚镜像 | `bash voiddeck rollback` | `.\Start.bat rollback` |
 
-备份会短暂停止桌面，请先保存工作。回滚切换镜像，恢复才会切换数据卷。默认备份位于主目录下的 `voiddeck-backups`。宿主机共享目录需显式选择纳入备份。换机时把可信的完整备份目录复制到新机，选择目标实例和恢复范围，核对后再确认。
+备份会短暂停止桌面，请先保存工作。回滚切换镜像，恢复才会切换数据卷。默认备份位于主目录下的 `voiddeck-backups`。一键升级会包含已挂载的主机工作目录，单独备份时可用 `--include-shares` 纳入。换机时把可信的完整备份目录复制到新机，选择目标实例和恢复范围，核对后再确认。
 
 [日常操作](docs/usage.md#日常操作) · [备份与回滚](docs/usage.md#备份重建与回滚) · [恢复与迁移](docs/usage.md#从历史备份恢复与换机迁移) · [架构与限制](docs/architecture.md) · [中文输入](docs/input-drop.md)
 

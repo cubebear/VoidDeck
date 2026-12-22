@@ -258,7 +258,7 @@ class Maintenance:
                 "维护期间配置发生变化。")
         require(self.inspect("net")["Id"] == self.net["Id"], "网关发生变化。")
 
-    def backup(self):
+    def backup(self, extra=None):
         pending = BASE / ("." + self.project + "-" + self.stamp + ".partial")
         pending.mkdir(mode=0o700)
         print("正在备份", pending)
@@ -285,6 +285,8 @@ class Maintenance:
                         restore_paths=self.restore_paths, architecture=docker("image", "inspect",
                             "-f", "{{.Architecture}}", self.old))
         (pending / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        if extra:
+            extra(pending)
         checksums(pending)
         final = BASE / (self.project + "-" + self.stamp)
         pending.rename(final)
@@ -373,7 +375,7 @@ class Maintenance:
         self.dc("up", "-d", "--no-build", "--no-deps", "desktop", stdout=None)
         return self.wait_ready(target)
 
-    def execute(self, action, snapshot, check):
+    def execute(self, action, snapshot, check, upgrade=None):
         if action == "verify":
             self.history(snapshot, False)
             return
@@ -384,7 +386,7 @@ class Maintenance:
             require("@" not in self.image and self.image == self.desktop["Config"]["Image"],
                     "镜像设置与当前容器不一致或使用固定摘要，请先核对 DESKTOP_IMAGE。")
             self.previous_tag = image_id(self.image)
-            target = self.candidate(action, snapshot)
+            target = upgrade.build(self) if upgrade else self.candidate(action, snapshot)
             docker("run", "--rm", "--network", "none", "--entrypoint", "bash", target, "-ec",
                    'test "$GTK_IM_MODULE" = keysync; test -x /usr/local/bin/box-check; '
                    'test -s /usr/lib/*/gtk-3.0/3.0.0/immodules/im-keysync.so')
@@ -404,18 +406,23 @@ class Maintenance:
                 docker("stop", "--time", "45", self.desktop["Id"])
             require(docker("inspect", "-f", "{{.State.Running}}", self.desktop["Id"]) == "false",
                     "桌面仍在运行，无法制作一致的备份。")
-            folder = self.backup()
+            folder = self.backup(upgrade.snapshot if upgrade else None)
             if not change:
                 return
             require(image_id(self.image) == self.previous_tag, "构建期间镜像标签已变化。")
             require(self.inspect("desktop")["Id"] == current["Id"], "备份期间桌面被替换。")
             switched = True
+            if upgrade:
+                upgrade.install(self, folder)
             cid = self.activate(target)
             before = (folder / "profile.sha256").read_text().splitlines()
             after = set(docker("exec", cid, "bash", "-ec", PROFILE).splitlines())
             missing = set(before) - after
             require(not any(line.endswith(("  .identity", "  .machine-id")) for line in missing),
                     "原实例身份文件发生变化。")
+            if upgrade:
+                require({line[64:] for line in missing} <= {line[64:] for line in after},
+                        "升级后缺少原有登录或用户资料文件。")
             if missing:
                 print("提示  部分应用资料在启动期间发生变化，请检查登录状态。")
             else:
@@ -427,6 +434,8 @@ class Maintenance:
             if switched:
                 print("新桌面未通过检查，正在切回原镜像…", file=sys.stderr)
                 try:
+                    if upgrade:
+                        upgrade.revert(self)
                     self.activate(self.old)
                 finally:
                     if self.previous_tag != self.old:
@@ -448,7 +457,7 @@ class Maintenance:
 def main():
     require(sys.version_info >= (3, 9), "维护操作需要 Python 3.9 或更新版本。")
     parser = argparse.ArgumentParser(description="VoidDeck 本地维护")
-    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore"])
+    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade"])
     parser.add_argument("instance", nargs="?", default="default")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--snapshot", help="指定备份目录名")
@@ -462,6 +471,10 @@ def main():
             "实例名不合法。")
     require(not args.snapshot or args.action in ("rollback", "verify", "restore"), "该操作不接受 --snapshot。")
     os.umask(0o077)
+    if args.action in ("check-update", "upgrade"):
+        from upgrade import run
+        run(args.instance, args.check or args.action == "check-update")
+        return
     if args.list:
         require(BASE.is_dir(), "备份目录尚不存在 " + str(BASE))
         from restore import select
@@ -477,12 +490,16 @@ def main():
             restore(args)
             return
         job = Maintenance(args.instance, args.include_shares)
-        try:
-            job.execute(args.action, args.snapshot, args.check)
-        finally:
-            if getattr(job, "stage", None):
-                subprocess.run(["docker", "image", "rm", "--no-prune", job.stage],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        maintain(job, args.action, args.snapshot, args.check)
+
+
+def maintain(job, action, snapshot=None, check=False, upgrade=None):
+    try:
+        job.execute(action, snapshot, check, upgrade)
+    finally:
+        if getattr(job, "stage", None):
+            subprocess.run(["docker", "image", "rm", "--no-prune", job.stage],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

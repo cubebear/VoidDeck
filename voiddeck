@@ -8,6 +8,8 @@ usage() {
 VoidDeck  本地桌面
   bash voiddeck                         首次配置并启动，已有配置直接使用
   bash voiddeck start [实例] [选项]      启动，首次使用时创建实例
+  bash voiddeck check-update            查询 GitHub 最新正式版
+  bash voiddeck upgrade [实例] [--check]  自动备份并升级，--check 只查版本
   bash voiddeck backup|rebuild|rollback [实例] [--check]    备份、重建或回滚镜像
   bash voiddeck restore [实例] [--list|--check] [--snapshot 目录名] [--parts profile,work,proxy]
   bash voiddeck backup [实例] --include-shares            同时备份已挂载的主机工作目录
@@ -30,7 +32,7 @@ action="${1:-start}"
 [ "$#" -eq 0 ] || shift
 case "$action" in
   help|-h|--help) usage; exit 0 ;;
-  backup|rebuild|rollback|verify|restore)
+  backup|rebuild|rollback|verify|restore|check-update|upgrade)
     command -v python3 >/dev/null || fail "维护操作需要 Python 3.9 或更新版本。"
     exec python3 -u tools/maintenance.py "$action" "$@" ;;
   start|doctor|status|logs|stop|proxy) ;;
