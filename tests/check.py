@@ -147,6 +147,9 @@ def check_instances():
                 name = "voiddeck" if instance == "default" else "voiddeck-work"
                 net, desktop = (config["services"][key] for key in ("net", "desktop"))
                 assert config["name"] == name and net["hostname"]
+                release = (ROOT / "VERSION").read_text().strip().removesuffix("-dev")
+                assert desktop["labels"]["io.voiddeck.release"] == release
+                assert "io.voiddeck.release" not in net.get("labels", {})
                 assert net["ports"][0]["host_ip"] == "127.0.0.1"
                 port = int(net["ports"][0]["published"])
                 assert port == 3080 if instance == "default" else port >= 3100

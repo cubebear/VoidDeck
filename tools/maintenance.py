@@ -343,10 +343,13 @@ class Maintenance:
         self.stage = stage
         return image_id(stage)
 
-    def wait_ready(self, expected):
+    def wait_ready(self, expected, previous_id=None):
         actual = self.inspect("desktop")
-        require(actual["Image"] == expected and layout(actual) == self.mounts,
-                "镜像或卷挂载与预期不一致。")
+        require(not previous_id or not actual["Id"].startswith(previous_id),
+                "Compose 复用了切换前的桌面容器。")
+        require(actual["Image"] == expected,
+                f"桌面镜像不符，预期 {expected[:19]}，实际 {actual['Image'][:19]}。")
+        require(layout(actual) == self.mounts, "桌面卷挂载与切换前不一致。")
         self.unchanged()
         cid = actual["Id"]
         url = f"http://127.0.0.1:{self.port}/"
@@ -371,9 +374,14 @@ class Maintenance:
         return cid
 
     def activate(self, target):
+        # A failed recreate may leave no desktop for the rollback to replace.
+        previous = self.dc("ps", "-a", "-q", "desktop")
+        require(len(previous.splitlines()) <= 1, "检测到多个桌面容器，请检查实例状态。")
         docker("tag", target, self.image)
-        self.dc("up", "-d", "--no-build", "--no-deps", "desktop", stdout=None)
-        return self.wait_ready(target)
+        # Two cached builds can share a Compose image label but have distinct
+        # image indexes. Always replace just the desktop on an explicit switch.
+        self.dc("up", "-d", "--no-build", "--no-deps", "--force-recreate", "desktop", stdout=None)
+        return self.wait_ready(target, previous_id=previous)
 
     def execute(self, action, snapshot, check, upgrade=None):
         if action == "verify":

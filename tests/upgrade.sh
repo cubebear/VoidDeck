@@ -74,6 +74,7 @@ PY
     cmp compose.yaml "$tmp/good-compose"
     cmp desktop/Dockerfile "$tmp/good-image"
   fi
+  test "$(dc ps -q desktop)" != "$before"
   test "$(cat VERSION)" = 9.9.1
   test "$(current)" = "$good"
   test "$(docker image inspect "$img" -f '{{.Id}}')" = "$good"

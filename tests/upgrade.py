@@ -9,6 +9,7 @@ from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import upgrade as u
+import maintenance as m
 
 
 def reject(func, *args):
@@ -27,6 +28,36 @@ def archive(entries):
             info.external_attr = mode << 16
             z.writestr(info, raw)
     return buf.getvalue()
+
+
+def test_switch():
+    job = object.__new__(m.Maintenance)
+    job.image = "fixture:desktop"
+    job.mounts = {}
+    for previous in ("old-container", ""):
+        with patch.object(m, "docker") as docker, patch.object(job, "dc", side_effect=[previous, ""]) as dc, \
+                patch.object(job, "wait_ready", return_value="new-container") as ready:
+            assert job.activate("target") == "new-container"
+            docker.assert_called_once_with("tag", "target", job.image)
+            assert dc.call_args_list[0].args == ("ps", "-a", "-q", "desktop")
+            dc.assert_called_with("up", "-d", "--no-build", "--no-deps", "--force-recreate",
+                                  "desktop", stdout=None)
+            ready.assert_called_once_with("target", previous_id=previous)
+    # A reused container is a failure even if its image ID matches.
+    for cid, image, mounts, reason in [
+            ("old-container", "target", [], "复用"),
+            ("new-container", "stale", [], "镜像不符"),
+            ("new-container", "target", [dict(Destination="/config", Type="volume",
+                                                Name="different", RW=True)], "挂载")]:
+        actual = dict(Id=cid, Image=image, Mounts=mounts)
+        with patch.object(job, "inspect", return_value=actual):
+            try:
+                job.wait_ready("target", previous_id="old-container")
+            except RuntimeError as exc:
+                assert reason in str(exc)
+            else:
+                raise AssertionError("Invalid desktop switch accepted")
+    print("PASS forced desktop-only replacement, missing desktop and switch checks")
 
 
 def test(root):
@@ -90,6 +121,7 @@ def test(root):
 
 
 if __name__ == "__main__":
+    test_switch()
     with tempfile.TemporaryDirectory() as tmp:
         test(Path(tmp).resolve())
     print("PASS release selection, integrity, safe extraction and partial rollback")
