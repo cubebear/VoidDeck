@@ -23,6 +23,24 @@ job = SimpleNamespace(name="work", project="voiddeck-work", scope=["engine", "vo
                       image="test:local", old=image(0), engine="engine", desktop={"Id": "desktop"})
 
 
+def test_inventory():
+    stable = "desktop\nstopped"
+    changed = stable + "\ntransient"
+    details = f"{job.old} test:local\n{image(16)} retained:old"
+    with patch.object(c, "docker", side_effect=[changed, RuntimeError("gone"), stable,
+                                               stable, details, stable]):
+        images, refs = c.container_refs(job)
+        assert images == {job.old, image(16)} and refs == {"test:local", "retained:old"}
+    for sequence in ([stable, details, changed] * 3, ["stopped"],
+                     [stable, RuntimeError("failed"), stable], [stable, details.splitlines()[0], stable]):
+        with patch.object(c, "docker", side_effect=sequence):
+            try:
+                c.container_refs(job)
+            except RuntimeError:
+                continue
+            raise AssertionError("Unstable or incomplete container inventory accepted")
+
+
 def test(root, state):
     tags, busy, refs = state
 
@@ -122,6 +140,7 @@ def test(root, state):
     assert any(s.path == second and "手选" in reason for s, reason in c.plan(job, 7)[0])
 
 
+test_inventory()
 with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
     base = Path(tmp).resolve()
     with patch.dict(os.environ, VOIDDECK_BACKUP_DIR=str(base)), patch.object(m, "BASE", base), \

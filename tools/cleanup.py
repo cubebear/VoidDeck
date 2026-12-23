@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 
@@ -80,24 +81,42 @@ def read_snapshot(job, folder):
     return Snapshot(folder, files, old, switched, tuple(p for p in paths if p.startswith("shared/")))
 
 
+def container_refs(job):
+    # Unrelated short-lived containers can disappear between ps and inspect.
+    # Discard partial batches and only accept a stable, complete inventory.
+    for attempt in range(3):
+        ids = sorted(docker("ps", "-aq", "--no-trunc").splitlines())
+        require(job.desktop["Id"] in ids, CHANGED)
+        images, refs = set(), set()
+        try:
+            for i in range(0, len(ids), 64):
+                batch = ids[i:i + 64]
+                lines = docker("container", "inspect", "-f", "{{.Image}} {{.Config.Image}}",
+                               *batch, stderr=subprocess.PIPE).splitlines()
+                require(len(lines) == len(batch), CHANGED)
+                for line in lines:
+                    image, ref = line.split()
+                    images.add(image)
+                    refs.add(ref)
+        except RuntimeError:
+            if attempt == 2 or not set(ids).difference(docker("ps", "-aq", "--no-trunc").splitlines()):
+                raise
+            continue
+        if ids == sorted(docker("ps", "-aq", "--no-trunc").splitlines()):
+            require(job.old in images, CHANGED)
+            return images, refs
+    raise RuntimeError("Docker 容器清单持续变化，请稍后重试。")
+
+
 def inventory(job):
     require(docker("info", "-f", "{{.ID}}") == job.engine and job.engine, CHANGED)
+    images, refs = container_refs(job)
     tags = {}
     for line in docker("image", "ls", "--no-trunc", "--format", "{{.Repository}}:{{.Tag}} {{.ID}}",
                        "voiddeck-history:*").splitlines():
         tag, value = line.split()
         require(ID.fullmatch(value) and tag not in tags, "无法核对历史镜像。")
         tags[tag] = value
-    # Inspect only image references, never container environment variables.
-    ids = docker("ps", "-aq", "--no-trunc").splitlines()
-    images, refs = set(), set()
-    for i in range(0, len(ids), 64):
-        for line in docker("container", "inspect", "-f", "{{.Image}} {{.Config.Image}}",
-                           *ids[i:i + 64]).splitlines():
-            image, ref = line.split()
-            images.add(image)
-            refs.add(ref)
-    require(job.desktop["Id"] in ids and job.old in images, CHANGED)
     # Redundant history tags on the current image can be detached while its
     # independent desktop tag remains. Never target an image ID or a container tag.
     if not job.image.startswith("voiddeck-history:") and image_id(job.image) == job.old:
@@ -169,12 +188,14 @@ def preview(job, keep, rows, skipped):
     return candidates
 
 
-def remove(job, snap):
+def remove(job, snap, guard=None):
     path = snap.path
     require(fingerprint(path) == snap.files, CHANGED)
     tags, busy, refs = inventory(job)
     require(tags.get(snap.tag) == snap.image and snap.image not in busy and snap.tag not in refs
             and job.image != snap.tag and image_id(snap.tag) == snap.image, CHANGED)
+    if guard:
+        guard(tags)
     # Claim this exact directory before untagging. Never recurse into user files.
     pending = BASE / ("." + path.name + ".deleting-" + os.urandom(8).hex())
     path.rename(pending)
@@ -195,22 +216,40 @@ def remove(job, snap):
     print("已清理", path.name)
 
 
+def retention(raw):
+    require(isinstance(raw, str) and re.fullmatch("[1-9][0-9]{0,3}", raw), "保留数量应为 1–9999。")
+    return int(raw)
+
+
+def check_root():
+    root = Path(os.getenv("VOIDDECK_BACKUP_DIR") or Path.home() / "voiddeck-backups").expanduser()
+    if not os.path.lexists(root):
+        return False
+    plain(root, True)
+    require(root.resolve() == BASE and BASE != BASE.parent, "请检查备份目录。")
+    if os.path.lexists(BASE / ".maintenance.lock"):
+        plain(BASE / ".maintenance.lock")
+    return True
+
+
+def apply_plan(job, keep, before, candidates, guard=None):
+    print("正在重新核对清单…")
+    require(plan(job, keep) == before, CHANGED)
+    for snap in reversed(candidates):
+        remove(job, snap, guard)
+    print(f"清理完成，已移除 {len(candidates)} 份备份及其历史标签。")
+
+
 def run(args):
     raw = args.keep
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if raw is None:
         raw = (input("分别保留多少份备份和不同回滚版本？[3] ").strip()
                if interactive and not args.check else "") or "3"
-    require(re.fullmatch("[1-9][0-9]{0,3}", raw), "保留数量应为 1–9999。")
-    keep = int(raw)
-    root = Path(os.getenv("VOIDDECK_BACKUP_DIR") or Path.home() / "voiddeck-backups").expanduser()
-    if not os.path.lexists(root):
+    keep = retention(raw)
+    if not check_root():
         print("备份目录不存在，无需清理。")
         return
-    plain(root, True)
-    require(root.resolve() == BASE and BASE != BASE.parent, "请检查备份目录。")
-    if os.path.lexists(BASE / ".maintenance.lock"):
-        plain(BASE / ".maintenance.lock")
     with lock():
         job = Maintenance(args.instance)
         print("正在校验备份和 Docker 镜像，请稍候…")
@@ -223,8 +262,4 @@ def run(args):
         if input(f"删除不可撤销。输入 {phrase} 确认，其他输入取消：").strip() != phrase:
             print("已取消，未删除任何内容。")
             return
-        print("正在重新核对清单…")
-        require(plan(job, keep) == before, CHANGED)
-        for snap in reversed(candidates):
-            remove(job, snap)
-        print(f"清理完成，已移除 {len(candidates)} 份备份及其历史标签。")
+        apply_plan(job, keep, before, candidates)

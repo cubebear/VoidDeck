@@ -2,6 +2,8 @@
 .gitattributes
 .github/workflows/check.yml
 .gitignore
+AutoCleanup.bat
+AutoCleanup.command
 CONTRIBUTING.md
 Cleanup.bat
 Cleanup.command
@@ -64,6 +66,7 @@ mac/upgrade.command
 mac/verify.command
 proxy/resolv.conf
 proxy/sing-box.json.example
+tests/auto_cleanup.py
 tests/check.py
 tests/cleanup.py
 tests/cleanup.sh
@@ -77,6 +80,7 @@ tests/smoke.sh
 tests/startup_update.py
 tests/upgrade.py
 tests/upgrade.sh
+tools/auto_cleanup.py
 tools/cleanup.py
 tools/diagnose.sh
 tools/input-repro/README.md

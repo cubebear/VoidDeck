@@ -255,6 +255,8 @@ def startup(instance):
         return
     print(f"发现 VoidDeck 正式版 v{number}，当前为 v{local}。")
     print(f"升级会自动备份并重启实例 {instance}，请先保存工作。")
+    if os.path.lexists(ROOT / (".auto-cleanup-" + instance)) and os.getenv("VOIDDECK_AUTO_CLEANUP") != "0":
+        print("本实例有自动清理设置。核验通过后，升级成功会按设置清理历史备份和旧镜像。")
     try:
         answer = input("[Y] 立即升级  [回车/N] 本次跳过  [D] 关闭启动检查  ").strip().lower()
     except (EOFError, KeyboardInterrupt):
@@ -297,7 +299,12 @@ def install_release(instance, local, number, assets):
         files = unpack(download(number, assets), root, number)
         upgrade = Upgrade(root, files)
         job = Maintenance(instance, include_shares=True)
+        # Load the local policy before the upgrade replaces any Python modules.
+        import auto_cleanup
+        policy = auto_cleanup.prepare(job)
         with tempfile.TemporaryDirectory(dir=ROOT, prefix=".upgrade-") as scratch:
             upgrade.stage(Path(scratch))
-            maintain(job, "rebuild", upgrade=upgrade)
+            desktop_id = maintain(job, "rebuild", upgrade=upgrade)
         print("升级完成 v" + number)
+        if policy:
+            auto_cleanup.after_success(job, desktop_id, policy)

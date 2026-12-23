@@ -44,7 +44,11 @@ cleanup() {
   if [[ "$tmp" == "$source_root"/.smoke.???????? ]]; then rm -rf "$tmp"; fi
 }
 trap cleanup EXIT
-docker tag "$base_image" "$img"
+if [ "${isolated_image:-0}" = 1 ]; then
+  printf 'FROM %s\nLABEL voiddeck_fixture=%s\n' "$base_image" "$name" | docker build --network none -q -t "$img" -
+else
+  docker tag "$base_image" "$img"
+fi
 docker volume create "${project}_config" >/dev/null
 docker run --rm --network none --entrypoint bash -v "${project}_config:/config" "$img" -ec '
   mkdir -p /config/.local/{bin,share/claude/versions}

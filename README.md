@@ -14,7 +14,7 @@
 
 ## 检查更新与一键升级
 
-**v1.0.5 新增[一键清理](docs/usage.md#清理历史备份和旧镜像)。** 双击项目根目录的 `Cleanup.command` 或 `Cleanup.bat`，先查看待删清单、空间估算和保留的回滚版本。清理不会随升级自动执行。
+**[升级成功后自动清理](docs/usage.md#升级成功后自动清理)** 默认关闭。双击 [AutoCleanup.command](AutoCleanup.command)（Mac）或 [AutoCleanup.bat](AutoCleanup.bat)（Windows）可预览、开启、修改保留数量或关闭。Linux 可运行 `bash voiddeck auto-cleanup setup`。开启后，每次升级成功会按设置自动移除过期备份和对应的历史镜像标签，无需再次确认。升级失败或回滚时不会清理。
 
 **v1.0.4 修复了升级时复用旧容器的问题。** 升级、重建和镜像回滚时，VoidDeck 会重新创建桌面容器，核对容器 ID、目标镜像和挂载。网关和原数据卷继续使用。日常启动和检查更新不会强制重建。v1.0.3 用户可直接在启动提示中确认升级，详见[升级说明](docs/usage.md#从-v103-升级)。
 
@@ -81,6 +81,7 @@ bash voiddeck stop
 
 | 要做的事 | macOS / Linux | Windows PowerShell |
 | --- | --- | --- |
+| 查看升级后自动清理设置 | `bash voiddeck auto-cleanup status` | `.\Start.bat auto-cleanup` |
 | 只预览清理 | `bash voiddeck cleanup --keep 3 --check` | `.\Start.bat cleanup -Keep 3 -Check` |
 | 查看历史备份 | `bash voiddeck restore --list` | `.\Start.bat restore -List` |
 | 创建备份 | `bash voiddeck backup` | `.\Start.bat backup` |

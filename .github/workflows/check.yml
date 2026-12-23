@@ -25,6 +25,7 @@ jobs:
           python3 tests/upgrade.py
           python3 tests/startup_update.py
           python3 tests/cleanup.py
+          python3 tests/auto_cleanup.py
       - name: Verify source archives
         run: |
           python3 tools/package.py

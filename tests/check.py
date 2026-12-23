@@ -19,6 +19,9 @@ def check_source():
                          r"Test-AuthorMode|DESKTOP_SHORTCUT|web-notice|box-wallpaper|about-this-desktop", re.I)
     for path in ("voiddeck", "windows/voiddeck.ps1", "mac/start.command", "Start.command", "Start.bat", "Upgrade.command", "Upgrade.bat"):
         assert (ROOT / path).is_file(), path
+    assert os.access(ROOT / "AutoCleanup.command", os.X_OK)
+    run("bash", "-n", "AutoCleanup.command")
+    assert 'auto-cleanup -Mode setup' in (ROOT / "AutoCleanup.bat").read_text()
     assert os.access(ROOT / "voiddeck", os.X_OK)
     for entry in ("Upgrade", "Cleanup"):
         assert os.access(ROOT / (entry + ".command"), os.X_OK)

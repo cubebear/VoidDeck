@@ -461,12 +461,15 @@ class Maintenance:
                    input=(ROOT / "tools/diagnose.sh").read_bytes(), stdout=None, timeout=35)
         except (OSError, RuntimeError, subprocess.TimeoutExpired):
             print("提示  桌面已启动，联网检查未通过。请用 doctor 检查上游代理。")
+        return cid
 
 
 def main():
     require(sys.version_info >= (3, 9), "维护操作需要 Python 3.9 或更新版本。")
     parser = argparse.ArgumentParser(description="VoidDeck 本地维护")
-    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade", "startup-update", "auto-check", "cleanup"])
+    parser.add_argument("action", choices=["backup", "rebuild", "rollback", "verify", "restore", "check-update", "upgrade", "startup-update", "auto-check", "cleanup", "auto-cleanup"])
+    if sys.argv[1:2] == ["auto-cleanup"]:
+        parser.add_argument("mode", choices=["on", "off", "status", "setup"], nargs="?", default="status")
     parser.add_argument("instance", nargs="?", default="default")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--snapshot", help="指定备份目录名")
@@ -475,13 +478,20 @@ def main():
     parser.add_argument("--include-shares", action="store_true", help="备份时包含已挂载的工作目录")
     parser.add_argument("--keep", help="清理时保留的备份和不同回滚版本数量（默认 3）")
     args = parser.parse_args()
-    require(args.keep is None or args.action == "cleanup", "仅 cleanup 接受 --keep。")
+    require(args.keep is None or args.action == "cleanup" or
+            (args.action == "auto-cleanup" and args.mode == "on"),
+            "仅 cleanup 或 auto-cleanup on 接受 --keep。")
     require(not (args.parts or args.list) or args.action == "restore", "仅 restore 接受 --parts 或 --list。")
     require(not args.include_shares or args.action == "backup", "仅 backup 接受 --include-shares。")
     require(re.fullmatch("[a-z0-9][a-z0-9-]{0,19}", args.instance) and args.instance != "all",
             "实例名不合法。")
     require(not args.snapshot or args.action in ("rollback", "verify", "restore"), "该操作不接受 --snapshot。")
     os.umask(0o077)
+    if args.action == "auto-cleanup":
+        require(not args.check, "查看自动清理设置请使用 auto-cleanup status。")
+        from auto_cleanup import configure
+        configure(args.mode, args.instance, args.keep)
+        return
     if args.action in ("startup-update", "auto-check"):
         from upgrade import preference, startup
         if args.action == "auto-check":
@@ -517,7 +527,7 @@ def main():
 
 def maintain(job, action, snapshot=None, check=False, upgrade=None):
     try:
-        job.execute(action, snapshot, check, upgrade)
+        return job.execute(action, snapshot, check, upgrade)
     finally:
         if getattr(job, "stage", None):
             subprocess.run(["docker", "image", "rm", "--no-prune", job.stage],

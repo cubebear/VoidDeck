@@ -207,6 +207,12 @@ exit $LASTEXITCODE
         assert args == ["-3", "-u", str(root / "tools/maintenance.py"), action], args
     invoke(root, ["pwsh", "-NoProfile", "-File", str(entry), "cleanup", "-Keep", "5", "-Check"])
     assert (root / "pyargs").read_text().splitlines()[-4:] == ["cleanup", "--check", "--keep", "5"]
+    policy = ["pwsh", "-NoProfile", "-File", str(entry), "auto-cleanup"]
+    for flags, expected in [([], ["status"]), (["-Mode", "on", "-Keep", "5"], ["on", "--keep", "5"]),
+                            (["-Mode", "off"], ["off"]), (["-Mode", "setup"], ["setup"])]:
+        invoke(root, policy + flags)
+        assert (root / "pyargs").read_text().splitlines()[3:] == ["auto-cleanup", *expected]
+    invoke(root, policy + ["-Mode", "on", "-Keep", "0"], ok=False)
     invoke(root, cli + ["rollback"], PY_RESULT="1", ok=False)
     invoke(root, cli + ["doctor"])
     assert not (root / ".env").exists()

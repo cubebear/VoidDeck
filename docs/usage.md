@@ -78,6 +78,8 @@ Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理�
 3. **等待自动备份及切换**。脚本短暂停止目标桌面，备份原源码、实例配置、代理、登录资料、工作卷及已挂载的主机工作目录，校验后再切换。保留 `.env`、`.docker-context`、`compose.override.yaml`、代理 JSON、原网关和卷挂载。新版要求调整网关或挂载时会中止，按该版发布说明手动迁移。
 4. **检查结果**。切换后核对源码、镜像、挂载、桌面网页、XFCE、身份和关键用户文件。成功后刷新原地址，运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`，检查应用登录和工作文件。第三方会话仍可能到期。单独的外网诊断失败会提示排查代理，保留已通过本机自检的新桌面。
 
+如已开启[升级成功后自动清理](#升级成功后自动清理)，请等待清理结果，核对保留下来的回滚版本。
+
 **多实例**。例如 `bash voiddeck upgrade work` 只备份和切换 `work`。项目源码及版本号由同目录的实例共享。其他实例请逐个执行 `bash voiddeck rebuild 实例名` 以应用同版镜像，每次重建也会备份。共享同一镜像标签的实例下次创建容器会用新标签。不要同时运行多个维护或启动任务。
 
 **失败怎么办**。备份阶段失败会尝试重启原桌面。源码切换、镜像切换或本机自检失败时，脚本会用事先准备的副本恢复旧源码，切回原镜像并检查旧桌面。看到“已恢复原镜像”表示自动回滚完成，升级命令仍返回失败。原数据卷和主机文件继续使用，避免覆盖更新期间产生的文件。需要还原资料时，按[恢复说明](#从历史备份恢复与换机迁移)选择升级前的备份。断电、强制结束进程或 Docker 中断可能阻止自动回退。先恢复 Docker，校验备份，将 `source.zip` 解压到临时目录，核对后将其中的旧源码复制回原目录。必要时用 `rollback --snapshot 备份目录名` 切回原镜像。单独使用 `rollback` 只切换镜像。
@@ -162,7 +164,7 @@ bash voiddeck rebuild work --check
 
 ### 备份位置与校验
 
-默认保存在 Mac / Linux 的 `~/voiddeck-backups/` 或 Windows 的 `%USERPROFILE%\voiddeck-backups\`。可以通过 `VOIDDECK_BACKUP_DIR` 指定其他持久目录，后续维护也要使用同一目录。请放在项目目录和 `DATA_DIR` 之外。建议预留至少一份未压缩数据的空间，另留镜像构建余量。备份和升级不会自动删除旧备份。需要腾出空间时，使用[清理功能](#清理历史备份和旧镜像)。
+默认保存在 Mac / Linux 的 `~/voiddeck-backups/` 或 Windows 的 `%USERPROFILE%\voiddeck-backups\`。可以通过 `VOIDDECK_BACKUP_DIR` 指定其他持久目录，后续维护也要使用同一目录。请放在项目目录和 `DATA_DIR` 之外。建议预留至少一份未压缩数据的空间，另留镜像构建余量。默认保留全部历史备份。可以[手动清理](#清理历史备份和旧镜像)，也可以按实例开启[升级成功后自动清理](#升级成功后自动清理)。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -186,13 +188,38 @@ bash voiddeck rollback --snapshot "备份目录名" --check
 .\Start.bat rollback -Snapshot "备份目录名" -Check
 ```
 
+### 升级成功后自动清理
+
+**默认关闭，按实例设置。** 双击根目录的 [AutoCleanup.command](../AutoCleanup.command)（Mac）或 [AutoCleanup.bat](../AutoCleanup.bat)（Windows），也可在 Linux 运行 `bash voiddeck auto-cleanup setup`。先启动过目标实例并保持 Docker 可用。
+
+1. 选择 `1` 开启或修改设置。输入 1–9999 的整数，首次直接回车采用 3。程序列出按现有备份计算的保留和待删清单。升级会产生新备份，实际删除范围届时重新计算。
+2. 核实实例、备份目录和保留数量。例如 `AUTO default 3` 表示给默认实例设置保留数量 3。输入窗口给出的完整确认词才会保存。**设置时不会删除文件，之后每次升级成功会自动清理，不再逐次询问。删除无法撤销。**
+3. 再次打开设置选 `2` 可关闭，回车取消操作。关闭不影响启动时检查更新，也不会影响手动清理。
+
+| 操作 | macOS / Linux | Windows PowerShell |
+| --- | --- | --- |
+| 查看已保存设置 | `bash voiddeck auto-cleanup status` | `.\Start.bat auto-cleanup` |
+| 预览并交互设置 | `bash voiddeck auto-cleanup setup` | `.\Start.bat auto-cleanup -Mode setup` |
+| 直接开启或改为保留 5 份 | `bash voiddeck auto-cleanup on --keep 5` | `.\Start.bat auto-cleanup -Mode on -Keep 5` |
+| 关闭 | `bash voiddeck auto-cleanup off` | `.\Start.bat auto-cleanup -Mode off` |
+
+`on` 直接保存设置，不带数量时使用 3。Mac 和 Linux 可在操作名后指定实例，例如 `bash voiddeck auto-cleanup on work --keep 5`。只想跳过一次可用 `VOIDDECK_AUTO_CLEANUP=0 bash voiddeck upgrade`。Windows 可在临时 PowerShell 窗口先设置 `$env:VOIDDECK_AUTO_CLEANUP='0'`，再运行 `.\Start.bat upgrade`，完成后关闭该窗口。
+
+**保留规则**与[手动清理](#清理历史备份和旧镜像)相同。分别计算最近 N 份有效备份、最近 N 个不同的回滚镜像，取两组的并集，额外保护共享目录和 `.keep` 锁定项。建议给关键备份加锁，并另外加密保存。手动清理的 `--keep` 只针对当次操作。
+
+**触发条件和异常处理**
+
+- 从启动提示确认升级或直接运行一键升级时，只有成功切换并通过本机自检才触发。普通启动、跳过、仅检查、已是最新版、单独备份、重建、恢复、升级失败或回滚均不会触发。单独的外网诊断警告不改变升级结果。首次从没有此功能的旧版升级时不会自动清理。
+- 设置保存在安装目录的 `.auto-cleanup-实例名`，不写入代理配置、源码备份或分发包。开启时绑定安装位置、备份目录、实例、Docker 引擎和配置卷。迁移、恢复换卷或更换引擎后，旧设置不再匹配，此时会跳过自动清理。确认环境后重新开启即可。
+- 清理前重新核对新桌面、网关、挂载和本次升级备份。只有本次备份是最新的有效记录且对应旧镜像仍可核验时才继续。逐项复查保留记录、标签和文件变化。如果其他临时容器在扫描期间退出，会重新读取容器清单，最多尝试 3 次。清单持续变化或目标桌面消失时停止删除。**清理异常会停止后续删除，已成功的升级保持生效。** 之前完成的删除无法恢复，可用 `bash voiddeck cleanup --check --keep 5` 或 `.\Start.bat cleanup -Check -Keep 5` 核对剩余项，数量改成自己的设置。
+
 ### 清理历史备份和旧镜像
 
 在原安装目录中双击 **[Cleanup.command](../Cleanup.command)**（Mac）或 **[Cleanup.bat](../Cleanup.bat)**（Windows）。先启动 Docker，保留原来的实例容器和备份目录。清理无需停止桌面，也不会创建新备份。Mac 可选择一个实例，Windows 使用默认实例。
 
 1. 输入保留数量（1–9999），直接回车采用 3。每次独立选择。
 2. 核对实例名和备份目录，查看每份备份的大小、镜像 ID 前缀、保留或跳过原因，以及预计可清理的文件大小。校验要读取备份内容，大目录会花些时间。
-3. **删除不可撤销。** 仅在确认清单正确后，输入窗口显示的完整确认词。例如 `CLEAN default 2` 表示删除默认实例的 **2 份** 备份和配套历史标签。此处数字是待删数量。回车、输入不匹配或非交互环境均不删除。确认后会重新核对清单。
+3. **删除不可撤销。** 仅在确认清单正确后，输入窗口显示的完整确认词。例如 `CLEAN default 2` 表示删除默认实例的 **2 份** 备份和配套历史标签。此处数字是待删数量。手动清理时，回车、输入不匹配或非交互环境均不删除。确认后会重新核对清单。
 
 只看空间和清单用 `--check` 或 `-Check`。去掉检查参数才会询问是否执行。
 
