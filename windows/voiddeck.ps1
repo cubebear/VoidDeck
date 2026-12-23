@@ -24,6 +24,12 @@ $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $Root
 $EnvFile = Join-Path $Root '.env'
+$ContextFile = Join-Path $Root '.docker-context'
+if (-not $env:DOCKER_CONTEXT -and -not $env:DOCKER_HOST -and (Test-Path -LiteralPath $ContextFile -PathType Leaf)) {
+    $contextName = (Get-Content -LiteralPath $ContextFile -Encoding UTF8 -Raw).Trim()
+    if ($contextName -notmatch '^[a-zA-Z0-9][a-zA-Z0-9_.-]*$') { Write-Error 'Docker 上下文无效。'; exit 1 }
+    $env:DOCKER_CONTEXT = $contextName
+}
 
 function Fail($msg) {
     Write-Host ""

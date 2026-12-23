@@ -7,6 +7,8 @@ AutoCleanup.command
 CONTRIBUTING.md
 Cleanup.bat
 Cleanup.command
+Install.bat
+Install.command
 LICENSE
 NOTICE.md
 README.md
@@ -72,6 +74,7 @@ tests/cleanup.py
 tests/cleanup.sh
 tests/deployment.py
 tests/fixture.sh
+tests/install.py
 tests/maintenance.sh
 tests/release.py
 tests/restore.sh
@@ -81,7 +84,9 @@ tests/startup_update.py
 tests/upgrade.py
 tests/upgrade.sh
 tools/auto_cleanup.py
+tools/bootstrap.sh
 tools/cleanup.py
+tools/dependencies.py
 tools/diagnose.sh
 tools/input-repro/README.md
 tools/input-repro/bulk.py
@@ -93,6 +98,7 @@ tools/input-repro/page.html
 tools/input-repro/stall.sh
 tools/input-repro/ws.py
 tools/input-repro/xdt.py
+tools/install.py
 tools/maintenance.py
 tools/package.py
 tools/release-files.txt
@@ -106,6 +112,7 @@ windows/check-update.bat
 windows/check.bat
 windows/cleanup.bat
 windows/config.bat
+windows/install.ps1
 windows/rebuild.bat
 windows/restore.bat
 windows/rollback.bat

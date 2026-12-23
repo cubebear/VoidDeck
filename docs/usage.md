@@ -1,6 +1,6 @@
 # VoidDeck 部署与使用手册
 
-[返回快速启动](../README.md) · [首次使用](#首次使用) · [日常操作](#日常操作) · [备份、重建与回滚](#备份重建与回滚) · [恢复与换机](#从历史备份恢复与换机迁移) · [网络排查](#网络排查) · [共享文件](#共享文件) · [可选的-hostrun](#可选的-hostrun)
+[返回快速启动](../README.md) · [安装向导](#一键安装向导) · [首次使用](#首次使用) · [日常操作](#日常操作) · [备份、重建与回滚](#备份重建与回滚) · [恢复与换机](#从历史备份恢复与换机迁移) · [网络排查](#网络排查) · [共享文件](#共享文件) · [可选的-hostrun](#可选的-hostrun)
 
 ## 部署前准备
 
@@ -14,9 +14,40 @@
 | 浏览器 | 主机建议用 Chrome 或 Edge。网页入口默认是 [127.0.0.1:3080](http://127.0.0.1:3080/)，实际地址看启动输出。 |
 | 代理 | 准备 SOCKS5 端口。如果构建需要 HTTP 代理，使用混合端口或另指定 HTTP 端口。镜像拉取另由 Docker 引擎负责。 |
 
-下载后用可信发布渠道提供的 SHA-256 值核对压缩包。Mac 可用 `shasum -a 256 VoidDeck.zip`，Linux 用 `sha256sum VoidDeck.zip`，Windows 用 `Get-FileHash .\VoidDeck.zip -Algorithm SHA256`。解压到可写目录，保留隐藏文件。macOS 若阻止双击，请先核对来源并检查脚本，确认可信后在项目目录运行 `bash voiddeck`，无需递归移除目录的安全标记。
+下载后用可信发布渠道提供的 SHA-256 值核对压缩包。Mac 可用 `shasum -a 256 VoidDeck.zip`，Linux 用 `sha256sum VoidDeck.zip`，Windows 用 `Get-FileHash .\VoidDeck.zip -Algorithm SHA256`。解压到可写目录，保留隐藏文件。macOS 若阻止双击，请先核对来源并检查脚本，确认可信后在项目目录运行 `bash voiddeck install`，无需递归移除目录的安全标记。
 
-先启动 Docker，在解压目录运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`。首次会按需下载网关镜像，在临时容器中检查 TUN 设备并显示引擎的 CPU、内存和根文件系统剩余空间。这里的内存是引擎可见总量，磁盘是容器视角的估值。未配置时不会启动桌面。多引擎用户应先确认 Docker 上下文。
+如需手动部署，先启动 Docker，在解压目录运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`。首次会按需下载网关镜像，在临时容器中检查 TUN 设备并显示引擎的 CPU、内存和根文件系统剩余空间。这里的内存是引擎可见总量，磁盘是容器视角的估值。未配置时不会启动桌面。多引擎用户应先确认 Docker 上下文。
+
+## 一键安装向导
+
+首次使用 v1.0.7 的分发包，在项目根目录操作。可先只检查，按提示补齐依赖后再安装。检查通过返回 0，缺少依赖、引擎不可用、冲突或中断时返回非零。只检查不安装软件、不启动 Docker、不拉镜像、不探测代理，也不写项目配置。如果还没有 Python，只能做基础检查。
+
+| 主机 | 只检查 | 安装或继续 | 不自动打开浏览器 |
+| --- | --- | --- | --- |
+| Mac | `bash voiddeck install --check` | 双击 [Install.command](../Install.command) 或运行 `bash voiddeck install` | `bash voiddeck install --no-browser` |
+| Windows | `.\Install.bat -Check` | 双击 [Install.bat](../Install.bat) | `.\Install.bat -NoBrowser` |
+| Linux | `bash voiddeck install --check` | `bash voiddeck install` | `bash voiddeck install --no-browser` |
+
+### 向导会安装什么
+
+使用普通账号从可信目录启动。检查系统、处理器架构、内存、磁盘、Python 3.9+、curl、Docker 客户端、Linux 容器引擎、Compose v2 或更新版本、Buildx。缺少 Python 时先用系统脚本引导。按步骤列出待装软件、安装方式和权限，输入 `y` 或 `yes` 才执行。直接回车、取消或无交互输入时不会授权该步骤。系统可能额外要求确认许可、管理员密码或重启。包管理器会处理依赖，之前已完成的系统安装不会因取消而卸载。
+
+- **Mac**　优先使用当前本机引擎。全新环境可选择 [Docker Desktop](https://formulae.brew.sh/cask/docker-desktop) 或 [Colima](https://colima.run/docs/installation/)。需要时另行确认下载并执行 [Homebrew 官方安装脚本](https://brew.sh/)。Colima 方案按需安装 Docker CLI、Compose、Buildx 和 jq，缺插件时可确认添加用户级链接，不覆盖同名文件。新建的 `voiddeck` 虚拟机使用最多 4 核和 8 GiB 内存，不调整现有虚拟机配额。多个引擎时先明确指定 `DOCKER_CONTEXT`。
+- **Windows**　请使用支持硬件虚拟化的 Windows 和 Linux 容器。缺少 Python 时从 WinGet 安装 Python 3.13。新装 Docker Desktop 前检查 [WSL 2](https://docs.docker.com/desktop/features/wsl/)，按需确认[启用或更新 WSL](https://learn.microsoft.com/en-us/windows/wsl/basic-commands)，不主动安装 Linux 发行版。按系统提示重启后再打开向导。确认后通过 WinGet 安装 Docker Desktop，首次许可和初始化在应用内完成。没有 WinGet 时请先从 Microsoft 安装或更新“应用安装程序”。现有 Docker Desktop 请先自行启动并完成设置，向导不会强制切换后端。
+- **Linux**　自动安装面向 Ubuntu、Debian 的 APT 和 Fedora 的 DNF。使用已配置的软件源，按需安装 Docker Engine、Compose、Buildx、curl 等。APT 会单独询问是否刷新索引，并拒绝移除已有包。已有 Docker CE 客户端时沿用对应插件。仅有 Compose v1、缺少所需软件包或使用其他发行版时，请按 [Docker Engine 安装指南](https://docs.docker.com/engine/install/)补齐再继续。使用 systemd 时可确认启动 Docker 服务。若当前用户无权连接，请让管理员按[非 root 访问说明](https://docs.docker.com/engine/install/linux-postinstall/)配置权限，重新登录后再试。向导不会自动加入具有高权限的 docker 组或放宽套接字权限。
+
+### 代理与首次启动
+
+确认部署后，向导只在本机回环地址依次尝试 7890、7891、1080、10808、1089 的 SOCKS5 握手，显示首个候选端口供核对。也可以直接填写端口或 `主机:端口`。不要输入密码、订阅链接或协议前缀。构建用 HTTP 代理可回车共用混合端口，也可输入另一端口或 `direct`。不安装代理软件，不创建账号。
+
+已有 `VOIDDECK_PROXY` 和 `VOIDDECK_BUILD_PROXY` 环境变量时，首次配置直接采用给定值。首次启动校验代理，按需拉取网关及构建桌面。随后 `doctor` 检查 TUN、桌面服务、应用与外网。安装过程跳过本次版本提示，保留日常更新偏好。
+
+### 取消、重启与原数据保护
+
+- **安装中断**　从同一个目录重新打开向导。每次按实际环境重新检测，不保存上次授权。缺少依赖就继续补齐，已完成的安装会跳过。桌面构建由 Docker 复用可用缓存，并不保证从中断字节续传。
+- **首次配置中断**　项目中的 `.setup.install` 只记录安装目录和引擎标识的摘要。它不保存密码或代理。保留该文件及 `.docker-context`，修正问题后重新打开向导。自检成功会移除进度文件。不要在不同电脑间复制进度文件。
+- **已有实例**　运行中的默认实例只在确认后做自检。已停止的旧实例用 Start 启动。命名实例仍用原来的多实例入口。跨目录容器、无对应配置的数据卷、引擎变化、自定义覆盖文件或异常链接会使安装停止。请先确认原目录和 Docker 上下文，禁止为了通过检查而删除配置或卷。
+- **升级或换电脑**　请使用[升级与验证](#升级与验证)或[恢复与迁移](#从历史备份恢复与换机迁移)。向导不会清理备份、替换已有登录数据或迁移工作文件。
 
 ### 配置速查
 
@@ -26,7 +57,7 @@ Colima 向导需要 jq，通过 host-gateway 检测宿主机地址并为代理�
 
 ## 首次使用
 
-1. 在 Mac 双击 `Start.command`，Windows 双击 `Start.bat`，Linux 运行 `bash voiddeck`。输入实际代理端口。首次构建和安装应用可能需要十几分钟，等待启动窗口给出地址。
+1. 已完成安装向导可直接进入下一步。手动部署时，在 Mac 双击 `Start.command`，Windows 双击 `Start.bat`，Linux 运行 `bash voiddeck`。输入实际代理端口。首次构建和安装应用可能需要十几分钟，等待启动窗口给出地址。
 2. 用主机浏览器打开该地址。需要剪贴板时，允许该站点访问剪贴板。远程访问请用 [SSH 端口转发](../README.md#命令行部署)，保留本机回环地址。普通局域网 HTTP 地址可能触发 HTTPS 提示。
 3. **在 Linux 桌面内** 打开 Chrome 或 Chromium，等待托管策略下载 Claude 扩展。在同一个浏览器中打开 `chrome://extensions` 确认已启用。可在 `chrome://policy` 检查 `ExtensionInstallForcelist`。首次打开前未检测到扩展文件很常见。
 4. 分别打开 Claude Desktop 和 **Claude Code (Chrome)**，按各自提示登录。后者从 `/workspace/code` 启动。无需浏览器联动时，可在桌面终端进入工作目录运行 `claude`。本部署未配置嵌套虚拟化，涉及此能力的 Cowork 工作流可能不可用。

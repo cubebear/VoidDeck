@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Common entry point for macOS and Linux, including Bash 3.2.
 cd "$(dirname "$0")" || exit 1
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+if [ "$(uname -s)" = Darwin ]; then
+  export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin"
+fi
+if [ "${1:-}" = install ]; then shift; exec bash tools/bootstrap.sh "$@"; fi
 . mac/lib-instance.sh
 usage() {
   cat <<'HELP'
 VoidDeck  本地桌面
   bash voiddeck                         首次配置并启动，已有配置直接使用
+  bash voiddeck install [--check]       安装部署向导，--check 只检查环境
   bash voiddeck start [实例] [选项]      启动，首次使用时创建实例
   bash voiddeck auto-check [on|off|status]  管理当前目录的启动更新检查
   bash voiddeck auto-cleanup on|off|status|setup [实例] [--keep N]  管理升级成功后的清理

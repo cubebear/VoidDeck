@@ -35,19 +35,19 @@
 
 ## 快速启动
 
-准备支持 Linux 容器的 Docker 和 Compose 插件，以及可从容器访问的 SOCKS5 代理。常用的 HTTP / SOCKS5 混合端口可同时用于构建和运行。建议主机有 16 GB 内存，给 Docker 约 8 GB，预留至少 15 GB 磁盘空间。还需要 TUN 设备和网关的 `NET_ADMIN` 权限。
+**首次安装用 Install，日常启动用 Start。** 下载并校验分发包，完整解压到可写目录，保留隐藏文件。请准备自己可用的 SOCKS5 或混合代理端口。已有桌面请留在原目录，更新用 [Upgrade](#检查更新与一键升级)，迁移请看[恢复与换机](docs/usage.md#从历史备份恢复与换机迁移)。
 
-1. 克隆仓库或解压源码包，保留隐藏文件。启动 Docker，进入包含 `compose.yaml` 的目录。已有旧版数据请先看[迁移步骤](docs/usage.md#从旧版迁移到-voiddeck)。
-2. 按下表检查环境并启动。首次输入代理端口，例如 `7890`。下载镜像、构建和安装应用可能需要十几分钟。
-3. 用主机 Chrome 或 Edge 打开终端显示的地址，默认是 [127.0.0.1:3080](http://127.0.0.1:3080/)。进入桌面后打开里面的浏览器，等待 Claude 扩展安装，再按需登录各应用。
+| 系统 | 首次安装或中断后继续 | 只检查环境 | 日常启动 |
+| --- | --- | --- | --- |
+| macOS | 双击 [Install.command](Install.command) | `bash voiddeck install --check` | [Start.command](Start.command) |
+| Windows | 双击 [Install.bat](Install.bat) | `.\Install.bat -Check` | [Start.bat](Start.bat) |
+| Linux | `bash voiddeck install` | `bash voiddeck install --check` | `bash voiddeck` |
 
-| 系统 | 环境检查 | 启动 |
-| --- | --- | --- |
-| macOS · Docker Desktop 或 Colima | `bash voiddeck doctor` | 双击 [Start.command](Start.command) 或运行 `bash voiddeck` |
-| Windows · Docker Desktop，Linux 容器模式 | `.\Start.bat doctor` | 双击 [Start.bat](Start.bat) |
-| Linux · Docker Engine | `bash voiddeck doctor` | `bash voiddeck` |
+1. 向导显示资源、已有引擎和缺失软件。核对安装来源及管理员权限提示，输入 `y` 才执行对应步骤。取消或重启后从原目录重新打开即可。
+2. 确认部署后，核对本机检测到的 SOCKS5 端口，或填写实际地址。构建用 HTTP 端口可以单独填写。首次构建约 6 GB，预留 15 GB 磁盘，建议主机内存 16 GB、Docker 约 8 GB。
+3. 自检通过后，用主机浏览器打开输出的地址，默认是 [127.0.0.1:3080](http://127.0.0.1:3080/)。在桌面里打开浏览器，等待扩展安装，再自行登录。
 
-支持 amd64 和 arm64 的 Linux 容器。Mac 和 Linux 需要 Bash、curl，Colima 另需 jq。维护命令需要 Python 3.9+。启动后再运行一次 `doctor`，确认桌面、应用和网络状态。遇到镜像拉取、代理、TUN 或端口问题，请看[网络排查](docs/usage.md#网络排查)。
+[向导支持范围与中断恢复](docs/usage.md#一键安装向导)涵盖 Docker Desktop、Colima、WSL 2 和 Linux 软件源。只检查环境不会安装软件或启动服务。已有桌面需要检查 TUN、代理和外网时，运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`。遇到问题请看[网络排查](docs/usage.md#网络排查)。
 
 > **请保留本机回环绑定。** 网页没有独立登录验证。容器内用户可以免密 sudo，部分启动器关闭了应用沙箱。只在可信环境使用，避免向公网或局域网开放桌面端口。备份含登录凭据，请加密保管。
 

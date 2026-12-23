@@ -9,6 +9,7 @@
 ```bash
 python3 tests/check.py
 python3 tests/deployment.py
+python3 tests/install.py
 python3 tests/restore_archive.py
 python3 tests/upgrade.py
 python3 tests/startup_update.py
