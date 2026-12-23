@@ -28,7 +28,15 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
+# Aggregated diagnostics translate failures into guidance without printing config values.
+QUIET_DOCKER = False
+
+
 def docker(*args, env=None, **kwargs):
+    if QUIET_DOCKER:
+        kwargs.setdefault("stderr", subprocess.DEVNULL)
+        if "run" not in args:
+            kwargs.setdefault("timeout", 30)
     kwargs.setdefault("stdout", subprocess.PIPE)
     result = subprocess.run(["docker", *args], cwd=ROOT, env=env, **kwargs)
     # Do not echo proxy arguments, compose config or the contents of a profile.

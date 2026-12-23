@@ -10,6 +10,7 @@
 python3 tests/check.py
 python3 tests/deployment.py
 python3 tests/install.py
+python3 tests/repair.py
 python3 tests/restore_archive.py
 python3 tests/upgrade.py
 python3 tests/startup_update.py
@@ -29,6 +30,7 @@ bash tests/maintenance.sh
 bash tests/cleanup.sh
 bash tests/restore.sh
 bash tests/upgrade.sh
+bash tests/repair.sh
 ```
 
 ## 提交变更
@@ -36,3 +38,5 @@ bash tests/upgrade.sh
 Git 和 Docker 构建上下文只接收清单中的路径。新增文件时，先按字典序更新 [release-files.txt](tools/release-files.txt)，运行 `python3 tools/release_check.py --filters` 刷新两个忽略文件，核对差异再暂存。请勿用强制添加绕过检查。提交前运行 `python3 tools/release_check.py --index`。
 
 提交说明应包含修改目的、复现步骤、已执行的测试和未验证的平台。若改变默认配置或数据格式，请同步更新 [使用手册](docs/usage.md)，说明升级和回退方法。
+
+`tests/repair.sh` 在独立实例注入不可达的代理、停止的容器及错误权限。可选的 `TEST_SOCKS_PORT` 指定已授权的本机测试代理端口，在 Colima 上进一步验证损坏或丢失的代理文件恢复。不要提交测试配置和日志。

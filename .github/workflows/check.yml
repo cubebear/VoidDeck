@@ -18,11 +18,16 @@ jobs:
           persist-credentials: false
       - name: Check native installer and offline dependency plans
         if: runner.os == 'macOS'
-        run: python3 -B tests/install.py
+        run: |
+          python3 -B tests/install.py
+          python3 -B tests/repair.py
       - name: Check Windows batch and PowerShell installer
         if: runner.os == 'Windows'
         shell: pwsh
-        run: python -X utf8 -B tests/install.py
+        run: |
+          python -X utf8 -B tests/install.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -X utf8 -B tests/repair.py
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -40,6 +45,7 @@ jobs:
           python3 tests/check.py
           python3 tests/deployment.py
           python3 tests/install.py
+          python3 tests/repair.py
           python3 tests/restore_archive.py
           python3 tests/upgrade.py
           python3 tests/startup_update.py

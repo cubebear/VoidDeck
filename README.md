@@ -2,7 +2,7 @@
 
 **把 Linux 工作桌面放进本机浏览器。** 用 Docker 启动 XFCE 桌面，在 Chrome 或 Edge 中使用 Claude Desktop、Claude Code 和浏览器。关闭网页后，服务继续运行。下次从同一目录启动，沿用原来的配置和个人资料。
 
-[快速启动](#快速启动) · [部署与使用](docs/usage.md) · [恢复与换机](docs/usage.md#从历史备份恢复与换机迁移) · [安全与隐私](SECURITY.md) · [参与贡献](CONTRIBUTING.md)
+[快速启动](#快速启动) · [诊断修复](#一键诊断与修复) · [部署与使用](docs/usage.md) · [恢复与换机](docs/usage.md#从历史备份恢复与换机迁移) · [安全与隐私](SECURITY.md) · [参与贡献](CONTRIBUTING.md)
 
 > **适用范围**　个人可信设备，非商业用途。项目基于 [GoldCage](NOTICE.md) 修改，按 [PolyForm Noncommercial 1.0.0](LICENSE) 公开源码。VoidDeck 与 Anthropic、Google 及上游项目没有官方隶属关系。请自备合法可用的网络、账号和服务权限。
 
@@ -50,6 +50,12 @@
 [向导支持范围与中断恢复](docs/usage.md#一键安装向导)涵盖 Docker Desktop、Colima、WSL 2 和 Linux 软件源。只检查环境不会安装软件或启动服务。已有桌面需要检查 TUN、代理和外网时，运行 `bash voiddeck doctor` 或 `.\Start.bat doctor`。遇到问题请看[网络排查](docs/usage.md#网络排查)。
 
 > **请保留本机回环绑定。** 网页没有独立登录验证。容器内用户可以免密 sudo，部分启动器关闭了应用沙箱。只在可信环境使用，避免向公网或局域网开放桌面端口。备份含登录凭据，请加密保管。
+
+## 一键诊断与修复
+
+桌面打不开、代理不通或无法保存文件时，请在原项目目录双击 [Repair.command](Repair.command)（Mac）或 [Repair.bat](Repair.bat)（Windows）。Linux 运行 `bash voiddeck repair`。只检查时用 `bash voiddeck repair --check` 或 `.\Repair.bat -Check`。
+
+向导会说明故障和处理建议。确认后可恢复原服务、修复独占工作卷的根目录权限，或从健康网关恢复损坏的代理文件。涉及重启桌面时会先做完整备份，请先保存工作。不会递归改权、清空卷或猜测新代理。详见[检查项目和保护范围](docs/usage.md#一键诊断与修复)。
 
 ## 命令行部署
 

@@ -3,7 +3,7 @@
 #   -Action config ：重新设置目录，然后重启
 #   -Action backup/rebuild/rollback/verify 使用同一套跨平台维护脚本
 param(
-    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup','auto-cleanup','doctor','stop','status','logs','proxy')][string]$Action = 'start',
+    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup','auto-cleanup','repair','doctor','stop','status','logs','proxy')][string]$Action = 'start',
     [string]$Proxy = $env:VOIDDECK_PROXY,
     [string]$BuildProxy = $env:VOIDDECK_BUILD_PROXY,
     [string]$DesktopPort = $env:VOIDDECK_PORT,
@@ -24,6 +24,10 @@ $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $Root
 $EnvFile = Join-Path $Root '.env'
+if ($Action -eq 'repair') {
+    & (Join-Path $PSScriptRoot 'install.ps1') -Repair -Check:$Check
+    exit $LASTEXITCODE
+}
 $ContextFile = Join-Path $Root '.docker-context'
 if (-not $env:DOCKER_CONTEXT -and -not $env:DOCKER_HOST -and (Test-Path -LiteralPath $ContextFile -PathType Leaf)) {
     $contextName = (Get-Content -LiteralPath $ContextFile -Encoding UTF8 -Raw).Trim()

@@ -15,6 +15,8 @@
 !/LICENSE
 !/NOTICE.md
 !/README.md
+!/Repair.bat
+!/Repair.command
 !/SECURITY.md
 !/Start.bat
 !/Start.command
@@ -80,6 +82,8 @@
 !/tests/install.py
 !/tests/maintenance.sh
 !/tests/release.py
+!/tests/repair.py
+!/tests/repair.sh
 !/tests/restore.sh
 !/tests/restore_archive.py
 !/tests/smoke.sh
@@ -106,6 +110,7 @@
 !/tools/package.py
 !/tools/release-files.txt
 !/tools/release_check.py
+!/tools/repair.py
 !/tools/restore.py
 !/tools/restore_volume.py
 !/tools/upgrade.py

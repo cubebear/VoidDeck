@@ -1,4 +1,4 @@
-﻿param([switch]$Check, [switch]$NoBrowser)
+﻿param([switch]$Check, [switch]$NoBrowser, [switch]$Repair)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
@@ -36,5 +36,6 @@ if (-not $python) {
 $options = @()
 if ($Check) { $options += '--check' }
 if ($NoBrowser) { $options += '--no-browser' }
-& $python -I -B -u 'tools/install.py' @options
+$target = if ($Repair) { 'tools/repair.py' } else { 'tools/install.py' }
+& $python -I -B -u $target @options
 exit $LASTEXITCODE

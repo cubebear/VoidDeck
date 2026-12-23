@@ -43,13 +43,15 @@ case "$system/$(uname -m)" in
   Darwin/arm64|Darwin/x86_64|Linux/x86_64|Linux/aarch64|Linux/arm64) ;;
   *) abort '需要 Intel 或 Apple 芯片 Mac，或 x86_64 / arm64 Linux。' ;;
 esac
+target=tools/install.py
+if [ "${1:-}" = --repair ]; then target=tools/repair.py; shift; fi
 check=0
 for arg in "$@"; do
   case "$arg" in
     --check) check=1 ;;
-    --no-browser) ;;
-    -h|--help) echo 'bash voiddeck install [--check] [--no-browser]'; exit ;;
-    *) abort "未知参数，请运行 bash voiddeck install --help" ;;
+    --no-browser) [ "$target" = tools/install.py ] || abort '诊断入口只支持实例名和 --check' ;;
+    -h|--help) echo 'bash voiddeck install [--check] [--no-browser] 或 bash voiddeck repair [实例] [--check]'; exit ;;
+    *) [[ "$target" = tools/repair.py && "$arg" =~ ^[a-z0-9][a-z0-9-]{0,19}$ && "$arg" != all ]] || abort "未知参数，请运行 bash voiddeck help" ;;
   esac
 done
 if ! python_ready; then
@@ -86,4 +88,4 @@ if ! python_ready; then
   hash -r
   python_ready || abort '请先使 python3 指向 Python 3.9+，再运行向导。不会替换系统 Python。'
 fi
-exec python3 -I -B -u tools/install.py "$@"
+exec python3 -I -B -u "$target" "$@"

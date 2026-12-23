@@ -12,6 +12,8 @@ Install.command
 LICENSE
 NOTICE.md
 README.md
+Repair.bat
+Repair.command
 SECURITY.md
 Start.bat
 Start.command
@@ -77,6 +79,8 @@ tests/fixture.sh
 tests/install.py
 tests/maintenance.sh
 tests/release.py
+tests/repair.py
+tests/repair.sh
 tests/restore.sh
 tests/restore_archive.py
 tests/smoke.sh
@@ -103,6 +107,7 @@ tools/maintenance.py
 tools/package.py
 tools/release-files.txt
 tools/release_check.py
+tools/repair.py
 tools/restore.py
 tools/restore_volume.py
 tools/upgrade.py

@@ -40,7 +40,7 @@ services:
   desktop:
     # Older updaters use Compose's configuration hash to decide whether to recreate.
     labels:
-      io.voiddeck.release: "1.0.7"
+      io.voiddeck.release: "1.0.8"
     build:
       context: ./desktop
       args:

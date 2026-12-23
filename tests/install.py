@@ -234,25 +234,29 @@ class Installer(unittest.TestCase):
 
     def test_native_entries(self):
         if os.name != "nt":
-            for script in ("Install.command", "tools/bootstrap.sh"):
+            for script in ("Install.command", "Repair.command", "tools/bootstrap.sh"):
                 self.assertTrue(os.access(ROOT/script, os.X_OK))
                 subprocess.run(["bash", "-n", str(ROOT/script)], check=True)
             if not shutil.which("pwsh"):
                 self.skipTest("PowerShell unavailable")
         Path("windows").mkdir()
         shutil.copy(ROOT/"windows/install.ps1", "windows")
+        shutil.copy(ROOT/"windows/voiddeck.ps1", "windows")
         Path("tools").mkdir()
+        Path("tools/repair.py").write_text("import sys\nassert sys.argv[1:] == ['--check']\n")
         Path("tools/install.py").write_text("import sys\nassert sys.argv[1:] == ['--check','--no-browser']\n")
         if os.name == "nt":
-            shutil.copy(ROOT/"Install.bat", "Install.bat")
+            for entry in ("Install.bat", "Repair.bat", "Start.bat"):
+                shutil.copy(ROOT/entry, entry)
             # Exercise the real batch file and Windows PowerShell without scanning
             # every hosted toolchain or invoking a Store alias under a test profile.
             system = Path(os.environ["SystemRoot"]) / "System32"
             env = dict(os.environ, PATH=os.pathsep.join(map(str, (
                 Path(sys.executable).parent, system, system / "WindowsPowerShell/v1.0"))))
-            for _ in range(2):
-                with subprocess.Popen([str(system/"cmd.exe"), "/d", "/c", "Install.bat",
-                                       "-Check", "-NoBrowser"], stdin=subprocess.DEVNULL, env=env) as child:
+            install = ["Install.bat", "-Check", "-NoBrowser"]
+            for args in (install, install, ["Repair.bat", "-Check"], ["Start.bat", "repair", "-Check"]):
+                with subprocess.Popen([str(system/"cmd.exe"), "/d", "/c", *args],
+                                      stdin=subprocess.DEVNULL, env=env) as child:
                     try:
                         self.assertEqual(child.wait(timeout=90), 0)
                     except subprocess.TimeoutExpired:
@@ -266,6 +270,9 @@ class Installer(unittest.TestCase):
         dep.ENV["PATH"] = str(Path.cwd()) + os.pathsep + dep.ENV["PATH"]
         subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", "windows/install.ps1",
                         "-Check", "-NoBrowser"], timeout=20, check=True)
+        for args in (["windows/install.ps1", "-Repair"], ["windows/voiddeck.ps1", "-Action", "repair"]):
+            subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", *args,
+                            "-Check"], timeout=20, check=True)
 
 
 if __name__ == "__main__":

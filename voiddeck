@@ -5,6 +5,7 @@ if [ "$(uname -s)" = Darwin ]; then
   export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin"
 fi
 if [ "${1:-}" = install ]; then shift; exec bash tools/bootstrap.sh "$@"; fi
+if [ "${1:-}" = repair ]; then shift; exec bash tools/bootstrap.sh --repair "$@"; fi
 . mac/lib-instance.sh
 usage() {
   cat <<'HELP'
@@ -22,6 +23,7 @@ VoidDeck  本地桌面
   bash voiddeck verify [实例] [--snapshot 目录名]           校验备份
   bash voiddeck rollback [实例] --snapshot 目录名           切回指定历史镜像
   bash voiddeck cleanup [实例] [--keep N] [--check]      预览并确认清理，--check 只预览
+  bash voiddeck repair [实例] [--check]  诊断并逐项确认修复，--check 只读检查
   bash voiddeck doctor [实例]           检查环境、配置与运行状态
   bash voiddeck status|logs|stop [实例]  查看状态、最近日志或停止
   bash voiddeck proxy [实例] [选项]      为已停止的实例重新配置代理
