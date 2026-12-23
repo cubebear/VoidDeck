@@ -52,6 +52,18 @@ def token(name, engine_id):
     return hashlib.sha256(f"{Path.cwd()}\0{name}\0{engine_id}".encode()).hexdigest()
 
 
+def owns_directory(value):
+    # Windows can expose the same directory through both an 8.3 and a long name.
+    # Compare filesystem identities on both sides, never guess from path prefixes.
+    directory = Path(value)
+    if not directory.is_absolute() or (os.name == "nt" and not re.fullmatch(r"[A-Za-z]:", directory.drive)):
+        return False
+    try:
+        return directory.samefile(Path.cwd())
+    except (OSError, ValueError):
+        return False
+
+
 def inventory(name, engine_id):
     safe_files()
     running = engine(name)
@@ -68,7 +80,7 @@ def inventory(name, engine_id):
     for row in rows.splitlines():
         fields = row.split("\t")
         if (len(fields) != 3 or fields[0] not in ("net", "desktop") or fields[0] in services
-                or not fields[2] or Path(fields[2]).resolve() != Path.cwd()):
+                or not owns_directory(fields[2])):
             raise Pause("已有其他目录或无法确认归属的 VoidDeck 容器，请在原目录操作。")
         services[fields[0]] = fields[1]
     data = {v for v in volumes.splitlines() if v.startswith("voiddeck_")}

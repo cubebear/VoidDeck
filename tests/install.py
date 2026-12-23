@@ -81,6 +81,19 @@ class Installer(unittest.TestCase):
         self.launch.assert_not_called()
         self.accept.assert_not_called()
 
+    def test_directory_identity(self):
+        root = Path.cwd()
+        self.assertTrue(app.owns_directory(str(root)))
+        self.assertTrue(app.owns_directory(str(root / "proxy" / "..")))
+        self.assertFalse(app.owns_directory("."))
+        self.assertFalse(app.owns_directory(str(root / "proxy")))
+        self.assertFalse(app.owns_directory(str(root / "missing")))
+        if os.name == "nt":
+            self.assertFalse(app.owns_directory(r"\\server\share\folder"))
+        else:
+            Path("alias").symlink_to(root, target_is_directory=True)
+            self.assertTrue(app.owns_directory(str(root / "alias")))
+
     def test_partial_and_remote(self):
         app.CONFIG.write_text("DATA_DIR=\n")
         with self.assertRaises(dep.Pause):
