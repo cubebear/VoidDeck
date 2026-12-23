@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 function Find-Python {
-    foreach ($name in 'py.exe','python.exe','python3.exe') {
+    foreach ($name in 'python.exe','python3.exe','py.exe') {
         foreach ($app in @(Get-Command $name -CommandType Application -All -ErrorAction SilentlyContinue)) {
             if ($app.Source -like '*\Microsoft\WindowsApps\python*.exe') { continue }
             $prefix = @()

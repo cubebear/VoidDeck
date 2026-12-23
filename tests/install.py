@@ -245,8 +245,21 @@ class Installer(unittest.TestCase):
         Path("tools/install.py").write_text("import sys\nassert sys.argv[1:] == ['--check','--no-browser']\n")
         if os.name == "nt":
             shutil.copy(ROOT/"Install.bat", "Install.bat")
-            subprocess.run(["cmd.exe", "/d", "/c", "Install.bat", "-Check", "-NoBrowser"],
-                           stdin=subprocess.DEVNULL, timeout=30, check=True)
+            # Exercise the real batch file and Windows PowerShell without scanning
+            # every hosted toolchain or invoking a Store alias under a test profile.
+            system = Path(os.environ["SystemRoot"]) / "System32"
+            env = dict(os.environ, PATH=os.pathsep.join(map(str, (
+                Path(sys.executable).parent, system, system / "WindowsPowerShell/v1.0"))))
+            for _ in range(2):
+                with subprocess.Popen([str(system/"cmd.exe"), "/d", "/c", "Install.bat",
+                                       "-Check", "-NoBrowser"], stdin=subprocess.DEVNULL, env=env) as child:
+                    try:
+                        self.assertEqual(child.wait(timeout=90), 0)
+                    except subprocess.TimeoutExpired:
+                        subprocess.run([str(system/"taskkill.exe"), "/PID", str(child.pid), "/T", "/F"],
+                                       timeout=10, check=False)
+                        child.kill()
+                        raise
             return
         Path("py.exe").write_text('#!/bin/sh\nshift\nexec python3 "$@"\n')
         Path("py.exe").chmod(0o755)
