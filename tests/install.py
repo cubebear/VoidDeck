@@ -28,7 +28,8 @@ class Installer(unittest.TestCase):
         self.use = self.stack.enter_context
         self.use(contextlib.redirect_stdout(io.StringIO()))
         env = {k: os.environ[k] for k in ("PATH", "SystemRoot", "PATHEXT", "ComSpec", "TEMP", "TMP",
-                                          "ProgramFiles", "LOCALAPPDATA", "APPDATA") if k in os.environ}
+                                          "ProgramFiles", "LOCALAPPDATA", "APPDATA",
+                                          "SystemDrive", "WINDIR", "ProgramData", "ProgramFiles(x86)") if k in os.environ}
         env.update(HOME=tmp.name, USERPROFILE=tmp.name)
         self.use(patch.dict(os.environ, env, clear=True))
         self.use(patch.object(maintenance, "BASE", Path(tmp.name)/"backup"))
@@ -242,4 +243,12 @@ class Installer(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    program = unittest.main(verbosity=2, exit=False)
+    result = program.result
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        for case, trace in result.errors + result.failures:
+            # Only include frames and the error, never the subprocess environment.
+            frames = [s.strip().split(", line ")[-1] for s in trace.splitlines() if ", line " in s]
+            detail = " > ".join(frames[-4:]) + " " + trace.strip().splitlines()[-1][:240]
+            print(f"::error file=tests/install.py::{case.id()} {detail.replace('%', '%25')}")
+    sys.exit(0 if result.wasSuccessful() else 1)
