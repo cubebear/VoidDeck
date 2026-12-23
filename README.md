@@ -53,6 +53,10 @@
 
 ## 一键诊断与修复
 
+**[启动时自动诊断](docs/usage.md#启动时自动诊断)** 默认开启。先打开桌面，再限时检查 Docker、代理联网、容器和数据卷权限。发现异常时，`Y` 进入修复向导并逐项确认，回车跳过，`D` 关闭自动诊断。网络超时不会关闭桌面。
+
+本次跳过用 `bash voiddeck start --no-diagnose` 或 `.\Start.bat start -NoDiagnose`。重新开启用 `bash voiddeck auto-diagnose on` 或 `.\Start.bat auto-diagnose -Mode on`。自动诊断和检查更新可以分别开关。
+
 桌面打不开、代理不通或无法保存文件时，请在原项目目录双击 [Repair.command](Repair.command)（Mac）或 [Repair.bat](Repair.bat)（Windows）。Linux 运行 `bash voiddeck repair`。只检查时用 `bash voiddeck repair --check` 或 `.\Repair.bat -Check`。
 
 向导会说明故障和处理建议。确认后可恢复原服务、修复独占工作卷的根目录权限，或从健康网关恢复损坏的代理文件。涉及重启桌面时会先做完整备份，请先保存工作。不会递归改权、清空卷或猜测新代理。详见[检查项目和保护范围](docs/usage.md#一键诊断与修复)。

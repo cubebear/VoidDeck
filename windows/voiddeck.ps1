@@ -3,7 +3,7 @@
 #   -Action config ：重新设置目录，然后重启
 #   -Action backup/rebuild/rollback/verify 使用同一套跨平台维护脚本
 param(
-    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup','auto-cleanup','repair','doctor','stop','status','logs','proxy')][string]$Action = 'start',
+    [ValidateSet('start','config','backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup','auto-cleanup','auto-diagnose','repair','doctor','stop','status','logs','proxy')][string]$Action = 'start',
     [string]$Proxy = $env:VOIDDECK_PROXY,
     [string]$BuildProxy = $env:VOIDDECK_BUILD_PROXY,
     [string]$DesktopPort = $env:VOIDDECK_PORT,
@@ -15,6 +15,7 @@ param(
     [switch]$List,
     [switch]$IncludeShares,
     [switch]$NoUpdateCheck,
+    [switch]$NoDiagnose,
     [ValidateSet('on','off','status','setup')][string]$Mode = 'status',
     [switch]$NoBrowser
 )
@@ -38,6 +39,10 @@ if (-not $env:DOCKER_CONTEXT -and -not $env:DOCKER_HOST -and (Test-Path -Literal
 function Fail($msg) {
     Write-Host ""
     Write-Host "✗ $msg" -ForegroundColor Red
+    if ($Action -eq 'start' -and (Test-Path -LiteralPath $EnvFile)) {
+        Invoke-StartupDiagnosis
+        Write-Host '请核对上方提示，处理后重新启动。'
+    }
     exit 1
 }
 
@@ -235,6 +240,24 @@ function Ensure-Identity {
 }
 
 # ---------- 启动 ----------
+function Invoke-StartupDiagnosis {
+    if ($Action -ne 'start' -or $NoDiagnose -or $env:VOIDDECK_AUTO_DIAGNOSE -eq '0' -or
+        [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or
+        (Test-Path -LiteralPath (Join-Path $Root '.auto-diagnose-disabled'))) { return }
+    try {
+        $scriptPath = Join-Path $Root 'tools/startup_diagnosis.py'
+        if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) { return }
+        $py = Get-Command py.exe -ErrorAction SilentlyContinue
+        if ($py) { & $py.Source -3 -B -u $scriptPath start default }
+        else {
+            $python = Get-Command python.exe -ErrorAction SilentlyContinue
+            if (-not $python -or $python.Source -like '*\Microsoft\WindowsApps\*') { return }
+            & $python.Source -B -u $scriptPath start default
+        }
+        if ($LASTEXITCODE -ne 0) { Write-Warning '本次跳过启动诊断。' }
+    } catch { Write-Warning '本次跳过启动诊断。' }
+}
+
 function Invoke-StartupUpdate {
     if ($Action -ne 'start' -or $NoUpdateCheck -or $env:VOIDDECK_AUTO_CHECK -eq '0' -or
         [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or
@@ -303,6 +326,7 @@ function Start-Box {
     if (-not $ready) { Fail "桌面未就绪，请检查代理和 docker compose logs --tail 80" }
     if (-not $NoBrowser -and $env:NO_BROWSER -ne "1") { Open-Desktop $url }
     Write-Host "VoidDeck 已启动：$url（建议用 Chrome 或 Edge 打开，剪贴板才能双向使用）" -ForegroundColor Green
+    Invoke-StartupDiagnosis
     Invoke-StartupUpdate
     Write-Host "首次使用请先在桌面内打开 Chrome 或 Chromium，等待扩展下载。运行 Start.bat doctor 检查应用与网络。"
     if (-not $NoBrowser) { Start-Sleep -Seconds 2 }
@@ -352,6 +376,15 @@ function Invoke-Diagnostics([string]$Mode) {
 function Test-FreePort([int]$Number) {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Number)
     try { $listener.Start(); return $true } catch { return $false } finally { $listener.Stop() }
+}
+
+if ($Action -eq 'auto-diagnose') {
+    if ($Mode -eq 'setup') { Fail '请选择 on、off 或 status。' }
+    $cli = @('-B', (Join-Path $Root 'tools/startup_diagnosis.py'), $Mode.ToLowerInvariant())
+    if (Get-Command py.exe -ErrorAction SilentlyContinue) { & py.exe -3 @cli }
+    elseif (Get-Command python.exe -ErrorAction SilentlyContinue) { & python.exe @cli }
+    else { Fail '管理自动诊断需要 Python 3.9 或更新版本。' }
+    exit $LASTEXITCODE
 }
 
 if ($Action -in 'backup','rebuild','rollback','verify','restore','check-update','upgrade','auto-check','cleanup','auto-cleanup') {
@@ -414,6 +447,13 @@ if ($Action -eq 'doctor') {
         Fail "只有部分服务运行，请检查 Start.bat logs。"
     } else { Write-Host "配置通过。桌面未运行，未测试外网。" }
     exit 0
+}
+
+if ($Action -eq 'start' -and (Test-Path -LiteralPath $EnvFile) -and -not (Test-Path -LiteralPath $SingBox -PathType Leaf)) {
+    $existing = docker ps -aq --filter label=com.docker.compose.project=voiddeck
+    if ($LASTEXITCODE -ne 0 -or $existing) { Fail '代理文件缺失，已保留原设置。请运行 Repair。' }
+    docker volume inspect voiddeck_config *> $null
+    if ($LASTEXITCODE -eq 0) { Fail '检测到原数据卷，拒绝重新生成代理。请核对备份。' }
 }
 
 # 首次使用（例如刚克隆开源仓库）：从 .example 模板生成本机配置，并询问上游代理

@@ -130,11 +130,11 @@ def proxy_input():
 def launch(action, no_browser):
     if WIN:
         args = [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                "windows/voiddeck.ps1", "-Action", action, "-NoUpdateCheck"]
+                "windows/voiddeck.ps1", "-Action", action, "-NoUpdateCheck", "-NoDiagnose"]
         if no_browser:
             args.append("-NoBrowser")
     else:
-        args = ["bash", "voiddeck", action, "--no-update-check"]
+        args = ["bash", "voiddeck", action, "--no-update-check", "--no-diagnose"]
         if no_browser:
             args.append("--no-browser")
     execute(*args)

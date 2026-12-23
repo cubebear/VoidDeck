@@ -84,6 +84,7 @@ tests/repair.sh
 tests/restore.sh
 tests/restore_archive.py
 tests/smoke.sh
+tests/startup_diagnose.py
 tests/startup_update.py
 tests/upgrade.py
 tests/upgrade.sh
@@ -110,6 +111,7 @@ tools/release_check.py
 tools/repair.py
 tools/restore.py
 tools/restore_volume.py
+tools/startup_diagnosis.py
 tools/upgrade.py
 voiddeck
 windows/backup.bat

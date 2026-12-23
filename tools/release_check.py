@@ -13,7 +13,7 @@ REQUIRED = {"LICENSE", "desktop/LICENSE", "NOTICE.md", "README.md", ".gitignore"
             "desktop/.dockerignore", ".env.example", "proxy/sing-box.json.example",
             "tools/release-files.txt", "tools/release_check.py", "SECURITY.md"}
 DENY = re.compile(
-    r"(^|/)(?:\.env[^/]*|\.auto-check-disabled|\.auto-cleanup.*|\.docker-context|sing-box\.json[^/]*|compose\.override[^/]*|"
+    r"(^|/)(?:\.env[^/]*|\.auto-check-disabled|\.auto-diagnose-disabled|\.auto-cleanup.*|\.docker-context|sing-box\.json[^/]*|compose\.override[^/]*|"
     r"\.ssh|\.git|\.identity|\.claude[^/]*|id_(?:rsa|ed25519).*|authorized_keys|"
     r"instances|dist|data|backups?|voiddeck-backups|__pycache__|\.smoke\..*|\.setup\..*|"
     r"manifest\.json|credentials.*|secrets?.*|cookies.*|sha256sums|mounts|rec\.log|"

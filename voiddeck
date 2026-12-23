@@ -13,6 +13,7 @@ VoidDeck  本地桌面
   bash voiddeck                         首次配置并启动，已有配置直接使用
   bash voiddeck install [--check]       安装部署向导，--check 只检查环境
   bash voiddeck start [实例] [选项]      启动，首次使用时创建实例
+  bash voiddeck auto-diagnose [on|off|status]  管理当前目录的启动自动诊断
   bash voiddeck auto-check [on|off|status]  管理当前目录的启动更新检查
   bash voiddeck auto-cleanup on|off|status|setup [实例] [--keep N]  管理升级成功后的清理
   bash voiddeck check-update            查询 GitHub 最新正式版
@@ -34,6 +35,7 @@ VoidDeck  本地桌面
   --scale 1|2                 首次设置普通屏或高分屏
   --no-browser                只输出桌面地址
   --no-update-check           本次启动不检查更新
+  --no-diagnose               本次启动跳过自动诊断
 也可设置 VOIDDECK_PROXY、VOIDDECK_BUILD_PROXY、VOIDDECK_PORT、VOIDDECK_SCALE、NO_BROWSER=1。
 HELP
 }
@@ -42,6 +44,11 @@ action="${1:-start}"
 [ "$#" -eq 0 ] || shift
 case "$action" in
   help|-h|--help) usage; exit 0 ;;
+  auto-diagnose)
+    command -v python3 >/dev/null || fail "管理自动诊断需要 Python 3.9 或更新版本。"
+    [ "$#" -le 1 ] || fail "请选择 on、off 或 status"
+    case "$1" in ''|on|off|status) ;; *) fail "请选择 on、off 或 status" ;; esac
+    exec python3 -B tools/startup_diagnosis.py "${1:-status}" ;;
   backup|rebuild|rollback|verify|restore|check-update|upgrade|auto-check|cleanup|auto-cleanup)
     command -v python3 >/dev/null || fail "维护操作需要 Python 3.9 或更新版本。"
     exec python3 -u tools/maintenance.py "$action" "$@" ;;
@@ -55,6 +62,7 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --no-browser) NO_BROWSER=1 ;;
     --no-update-check) VOIDDECK_AUTO_CHECK=0 ;;
+    --no-diagnose) VOIDDECK_AUTO_DIAGNOSE=0 ;;
     --proxy|--port|--scale|--build-proxy)
       [ -n "${2:-}" ] || fail "$1 缺少参数"
       case "$1" in
@@ -72,6 +80,7 @@ validate_options
 if [ "$name" = default ]; then file=.env; else file="instances/$name/.env"; fi
 case "$action" in
   start)
+    [ ! -f "$file" ] || diagnose_on_error="$name"
     ensure_docker
     if [ ! -f "$file" ]; then
       project=voiddeck

@@ -32,6 +32,7 @@ class Report:
     recovery: str = ""
     blocked: bool = False
     quiet: bool = False
+    advice: list = field(default_factory=list)
 
     def note(self, message):
         if not self.quiet:
@@ -39,6 +40,7 @@ class Report:
 
     def issue(self, problem, advice, block=False):
         self.errors.append(problem)
+        self.advice.append(problem + "。建议 " + advice)
         self.blocked |= block
         if not self.quiet:
             print("  !", problem, "\n    建议", advice)
@@ -144,9 +146,10 @@ def http_ready(port):
         client.close()
 
 
-def reachable(cid=None, port=None):
+def reachable(cid=None, port=None, quick=False):
+    connect, total = ("2", "2") if quick else ("4", "8")
     for url in URLS:
-        args = ["curl", "-q", "-s", "--connect-timeout", "4", "--max-time", "8", "-o",
+        args = ["curl", "-q", "-s", "--connect-timeout", connect, "--max-time", total, "-o",
                 "NUL" if dep.WIN and not cid else "/dev/null", "-w", "%{http_code}"]
         if cid:
             code = dc("exec", cid, *args, "--noproxy", "*", url)
@@ -331,7 +334,7 @@ def permissions(job, report):
             report.issue(target + " 权限异常或挂载不可访问", "核对共享路径、卷归属和只读选项。登录卷、主机目录和归属不明的卷不会自动改权。", True)
 
 
-def inspect_instance(job, quiet=False):
+def inspect_instance(job, quiet=False, quick=False):
     report = Report(quiet=quiet)
     net, cid = job.net["Id"], job.desktop["Id"]
     upstream = parse_proxy(job.proxy.read_bytes()) if job.proxy.is_file() and job.proxy.stat().st_size <= 1024**2 else None
@@ -339,7 +342,7 @@ def inspect_instance(job, quiet=False):
         report.note("SOCKS5 配置结构正常")
     else:
         raw = active_proxy(job)
-        if raw and reachable(cid=cid):
+        if raw and reachable(cid=cid, quick=quick):
             report.recovery = hashlib.sha256(raw).hexdigest()
             report.issue("本地代理文件丢失或损坏，但原网关仍能联网", "可恢复该实例已校验的网关副本。")
         else:
@@ -380,9 +383,9 @@ def inspect_instance(job, quiet=False):
         report.note("身份文件、输入模块和 DMI 自检通过")
     permissions(job, report)
     if upstream and ns == "running" and not report.blocked and report.action != "network":
-        if reachable(cid=cid):
+        if reachable(cid=cid, quick=quick):
             report.note("桌面经网关联网正常，HTTP 204")
-        elif local_upstream(net, upstream) and reachable(port=upstream["server_port"]):
+        elif not quick and local_upstream(net, upstream) and reachable(port=upstream["server_port"]):
             report.issue("主机 SOCKS5 正常但容器无法联网", "检查 Docker 网桥访问权限，也可重启网关和桌面。")
             report.action = "network"
         else:

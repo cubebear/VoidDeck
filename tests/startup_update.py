@@ -12,7 +12,7 @@ import time
 from deployment import make_fixture, invoke, ROOT
 
 
-def terminal(root, args, answer=None, timeout=18, **extra):
+def terminal(root, args, answer=None, timeout=18, prompt="关闭启动检查", **extra):
     master, slave = pty.openpty()
     env = {**os.environ, "NO_BROWSER":"1", "VOIDDECK_AUTO_CHECK":"1", **extra}
     data = bytearray()
@@ -26,7 +26,7 @@ def terminal(root, args, answer=None, timeout=18, **extra):
                 raise AssertionError("Launcher timed out: " + data.decode(errors="replace")[-500:])
             if select.select([master], [], [], 0.1)[0]:
                 data.extend(os.read(master, 8192))
-                if answer is not None and "关闭启动检查".encode() in data:
+                if answer is not None and prompt.encode() in data:
                     os.write(master, (answer + "\n").encode())
                     answer = None
             elif proc.poll() is not None:

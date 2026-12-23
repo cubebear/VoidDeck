@@ -31,7 +31,7 @@ def test(work):
     for name in (".env", ".env.local", ".env.8Xt9", "proxy/.setup.123", "proxy/sing-box.json",
                  "instances/work/.env", "desktop/root/some.log", "desktop/root/.ssh/id_rsa",
                  "personal-profile/Local State", "backup/volumes.tar.gz", "notes.txt",
-                 ".docker-context", ".setup.install", ".auto-cleanup-default", "compose.override.yaml", "dist/debug.zip"):
+                 ".docker-context", ".setup.install", ".auto-cleanup-default", ".auto-diagnose-disabled", "compose.override.yaml", "dist/debug.zip"):
         (work / name).parent.mkdir(parents=True, exist_ok=True)
         (work / name).write_text("private fixture")
     def git(*args):
@@ -52,7 +52,7 @@ def test(work):
              files["proxy/sing-box.json.example"].replace(b"7890", b"7777"))
     listing = work / "tools/release-files.txt"
     ok = listing.read_bytes()
-    for path in (".env.local", ".auto-cleanup-default", "proxy/sing-box.json", "backup/volumes.tar.gz", "../README.md"):
+    for path in (".env.local", ".auto-cleanup-default", ".auto-diagnose-disabled", "proxy/sing-box.json", "backup/volumes.tar.gz", "../README.md"):
         listing.write_text("\n".join(sorted([*files, path])) + "\n")
         rejected(manifest, work)
     listing.write_bytes(ok)

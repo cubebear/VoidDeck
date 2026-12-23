@@ -8,8 +8,15 @@ cd "$(dirname "$0")/.." || exit 1
 ALLOW_ALL=1 instance_pick "${1:-}"
 if [ "$PICKED" = all ]; then
   ensure_docker
+  if [ ! -f .env ]; then
+    existing="$(docker ps -aq --filter label=com.docker.compose.project=voiddeck)" || fail "无法核对原桌面。"
+    if [ -n "$existing" ] || docker volume inspect voiddeck_config >/dev/null 2>&1; then
+      fail "已有实例缺少 .env，请从原目录或备份恢复。"
+    fi
+  fi
   first_run_default
-  for i in $(instance_list); do VOIDDECK_AUTO_CHECK=0 start_instance "$i"; done
+  for i in $(instance_list); do VOIDDECK_AUTO_CHECK=0 VOIDDECK_AUTO_DIAGNOSE=0 start_instance "$i"; done
+  for i in $(instance_list); do startup_diagnosis "$i"; done
   startup_update default
 else
   bash voiddeck start "$PICKED" || exit 1

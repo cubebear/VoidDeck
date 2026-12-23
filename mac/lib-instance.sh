@@ -16,7 +16,15 @@ fi
 . mac/lib-dirs.sh
 . mac/lib-deploy.sh
 
-fail() { echo; echo "✗ $*"; [ -t 0 ] && { echo "按回车关闭"; read -r; }; exit 1; }
+fail() {
+  echo; echo "✗ $*"
+  if [ -n "${diagnose_on_error:-}" ]; then
+    startup_diagnosis "$diagnose_on_error"
+    echo "请核对上方提示，处理后重新启动。"
+  fi
+  [ -t 0 ] && { echo "按回车关闭"; read -r; }
+  exit 1
+}
 
 instance_list() {
   echo default
@@ -297,6 +305,16 @@ ask_proxy() {
 
 # 首次克隆仓库时：从模板生成默认实例的配置，并询问上游代理
 first_run_default() {
+  # A lost proxy on an existing desktop is not a first install.
+  if [ -f .env ] && [ ! -f proxy/sing-box.json ]; then
+    local existing
+    [ ! -L proxy/sing-box.json ] || fail "代理路径为链接，请核对原配置。"
+    existing="$(docker ps -aq --filter label=com.docker.compose.project=voiddeck)" || fail "无法核对原桌面。"
+    if [ -n "$existing" ] || grep -Eq "^BOX_HOSTNAME=.+" .env || docker volume inspect voiddeck_config >/dev/null 2>&1; then
+      echo "未找到默认代理文件，保留原配置。可使用 Repair 检查。"
+      return 0
+    fi
+  fi
   if [ ! -f .env ] && [ -f .env.example ]; then
     cp .env.example .env && chmod 600 .env || fail "无法创建 .env"
     init_defaults 3080
@@ -349,6 +367,12 @@ desktop_ready() {
   curl --noproxy '*' -fsS -m 3 "http://127.0.0.1:$1/" 2>/dev/null | grep -Fq '/*dpr*/'
 }
 
+startup_diagnosis() {
+  [ -t 0 ] && [ -t 1 ] && [ "${VOIDDECK_AUTO_DIAGNOSE:-1}" != 0 ] || return 0
+  [ ! -e .auto-diagnose-disabled ] && [ -f tools/startup_diagnosis.py ] && command -v python3 >/dev/null || return 0
+  python3 -B -u tools/startup_diagnosis.py start "$1" || echo "已跳过启动诊断，可稍后运行 Repair。"
+}
+
 startup_update() {
   # The desktop must already be usable, including when re-opening a running instance.
   [ -t 0 ] && [ -t 1 ] && [ "${VOIDDECK_AUTO_CHECK:-1}" != 0 ] || return 0
@@ -358,7 +382,7 @@ startup_update() {
 }
 
 start_instance() {
-  local port img t0 told
+  local port img t0 told diagnose_on_error="$1"
   instance_use "$1" || fail "没有这个实例：$1"
   port="$(get_env DESKTOP_PORT)"; port="${port:-3080}"
   [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$port" -le 65535 ] || fail "DESKTOP_PORT 必须为 1 到 65535 的整数"
@@ -369,12 +393,16 @@ start_instance() {
     echo "实例 $INSTANCE 已在运行，正在打开桌面..."
     open_desktop "$port"
     echo "桌面地址 http://127.0.0.1:$port"
+    startup_diagnosis "$INSTANCE"
     startup_update "$INSTANCE"
     return 0
   fi
   if listening "$port" && ! dc ps --status running --services 2>/dev/null | grep -qx net; then
     fail "本机端口 $port 已被其他程序占用，请调整 $ENV_FILE 的 DESKTOP_PORT。"
   fi
+  local proxy_file
+  proxy_file="$(get_env SINGBOX_CONFIG)"
+  [ -f "${proxy_file:-proxy/sing-box.json}" ] || fail "代理文件缺失，已保留现有配置。请运行 Repair。"
   setup_dirs
   ensure_identity
   probe_engine
@@ -401,6 +429,7 @@ start_instance() {
   desktop_ready "$port" || fail "桌面未就绪，请运行 bash voiddeck logs $INSTANCE"
   open_desktop "$port"
   echo "实例 $INSTANCE 已启动：http://127.0.0.1:$port"
+  startup_diagnosis "$INSTANCE"
   startup_update "$INSTANCE"
   echo "首次使用请先在桌面内打开 Chrome 或 Chromium，等待扩展下载。运行 bash voiddeck doctor $INSTANCE 检查应用与网络。"
 }

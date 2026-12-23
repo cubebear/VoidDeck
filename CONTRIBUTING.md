@@ -14,6 +14,7 @@ python3 tests/repair.py
 python3 tests/restore_archive.py
 python3 tests/upgrade.py
 python3 tests/startup_update.py
+python3 tests/startup_diagnose.py
 python3 tests/cleanup.py
 python3 tests/auto_cleanup.py
 python3 tests/release.py
